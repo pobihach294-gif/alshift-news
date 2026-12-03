@@ -111,18 +111,29 @@ INSTRUCTIONS = (
     "4) consequence_uk: одне речення — до якого наступного рішення чи події це веде або наслідком чого є (ланцюжок). "
     "5) format: «комікс» для сюжетів з яскравою історією й цифрою, «карусель» для пояснень, «пост» для коротких фактів, «резерв» для слабших. "
     "6) entities: 2–6 головних учасників сюжету — компанії, країни, організації, політики й люди (короткі назви, латиницею для брендів). "
-    "7) links_to: номери (з 1, за порядком у твоєму списку topics) інших сюжетів, з якими цей пов'язаний причинно або спільними учасниками. "
+    "7) links_to: інші сюжети (to — номер з 1 за порядком у твоєму списку topics), з якими цей пов'язаний причинно або спільними учасниками; "
+    "why_uk — одне конкретне речення, ЧИМ саме вони пов'язані (хто спільний, що з чого випливає, куди йдуть гроші). "
+    "8) take_uk: одне-два речення — що з цього практично взяти людині чи невеликій команді: яку навичку, нішу, попит чи зміну цін це відкриває. "
+    "9) money_uk: одне-два речення — конкретний чесний спосіб заробити на цьому: послуга, продукт, контент на замовлення, консультація, спонсор чи партнер, "
+    "кому це продати й чому зараз. Без порад купувати чи продавати акції, криптовалюту чи інші фінансові інструменти, без обіцянок прибутку. "
+    "10) money_plan_uk: 3–5 пунктів — висновок дня: які 3–5 кроків на найближчий тиждень найреальніше дадуть гроші з цих сюжетів "
+    "(контент ALShift, послуги, продукти, клієнти), кожен пункт — коротко й конкретно. "
     "Пиши українською, «АІ», а не «ШІ». Не вигадуй фактів і цифр, яких немає в заголовках. ids — усі id заголовків сюжету.")
 
-SCHEMA = {"type": "object", "additionalProperties": False, "required": ["day_summary_uk", "topics"], "properties": {
+SCHEMA = {"type": "object", "additionalProperties": False, "required": ["day_summary_uk", "money_plan_uk", "topics"], "properties": {
     "day_summary_uk": {"type": "string"},
+    "money_plan_uk": {"type": "array", "items": {"type": "string"}},
     "topics": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-        "required": ["title_uk", "link", "region", "score", "format", "summary_uk", "consequence_uk", "entities", "links_to", "ids"],
+        "required": ["title_uk", "link", "region", "score", "format", "summary_uk", "consequence_uk", "take_uk", "money_uk",
+                     "entities", "links_to", "ids"],
         "properties": {
             "title_uk": {"type": "string"}, "link": {"type": "string", "enum": LINKS}, "region": {"type": "string"},
             "score": {"type": "integer"}, "format": {"type": "string", "enum": ["комікс", "карусель", "пост", "резерв"]},
             "summary_uk": {"type": "string"}, "consequence_uk": {"type": "string"},
-            "entities": {"type": "array", "items": {"type": "string"}}, "links_to": {"type": "array", "items": {"type": "integer"}},
+            "take_uk": {"type": "string"}, "money_uk": {"type": "string"},
+            "entities": {"type": "array", "items": {"type": "string"}},
+            "links_to": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["to", "why_uk"],
+                                                    "properties": {"to": {"type": "integer"}, "why_uk": {"type": "string"}}}},
             "ids": {"type": "array", "items": {"type": "integer"}}}}}}}
 
 
@@ -162,14 +173,27 @@ def build_tree(run, now, items, raw, n_sources, res):
     per_region = {}
     for i in items:
         per_region[i["region"]] = per_region.get(i["region"], 0) + 1
+
+    def rels(t, n):
+        out = {}
+        for x in t.get("links_to", []):
+            to, why = (x.get("to"), x.get("why_uk", "")) if isinstance(x, dict) else (x, "")
+            if to in renum and renum[to] != n:
+                out[renum[to]] = why
+        return out
+
+    topics_out = []
+    for n, t in enumerate(topics, 1):
+        r = rels(t, n)
+        topics_out.append({"n": n, "title": t["title_uk"], "link": t["link"], "region": t["region"], "score": t["score"],
+                           "format": t["format"], "summary": t["summary_uk"], "consequence": t["consequence_uk"],
+                           "take": t.get("take_uk", ""), "money": t.get("money_uk", ""), "entities": t.get("entities", []),
+                           "links": list(r), "why": {str(k): v for k, v in r.items()}, "ids": t["ids"]})
     return {
         "run": run, "date": now.strftime("%Y-%m-%d"), "hour": now.strftime("%H"), "total": len(items), "raw": raw,
         "sources": n_sources, "perRegion": per_region, "summary": (res or {}).get("day_summary_uk", ""),
-        "topics": [{"n": n, "title": t["title_uk"], "link": t["link"], "region": t["region"], "score": t["score"],
-                    "format": t["format"], "summary": t["summary_uk"], "consequence": t["consequence_uk"],
-                    "entities": t.get("entities", []),
-                    "links": [renum[x] for x in t.get("links_to", []) if x in renum and renum[x] != n], "ids": t["ids"]}
-                   for n, t in enumerate(topics, 1)],
+        "money": (res or {}).get("money_plan_uk", []),
+        "topics": topics_out,
         "items": {str(i["id"]): [i["t"], i["url"], i["pub"], i["region"], i["topic"], i["date"], i["key"]] for i in items},
     }
 
@@ -197,11 +221,18 @@ def save(tree, items, now):
                ["Зібрано", "Стрічка", "Тема стрічки", "Регіон", "Заголовок", "Видання", "Посилання", "Опубліковано", "ID"],
                [[stamp, i["key"], i["topic"], i["region"], i["t"], i["pub"], i["url"], i["date"], f"{tree['run']}-{i['id']}"] for i in items])
     if tree["topics"]:
-        append_csv(DATA / "topics.csv",
-                   ["Дата", "№", "Тема", "Ланка", "Регіон", "Сила", "Формат", "Суть", "Наслідок", "Учасники", "Згадок", "Посилання", "Статус", "Ключ"],
+        header = ["Дата", "№", "Тема", "Ланка", "Регіон", "Сила", "Формат", "Суть", "Наслідок", "Учасники", "Згадок", "Посилання",
+                  "Статус", "Ключ", "Що беремо", "Як заробити"]
+        path = DATA / "topics.csv"
+        if path.exists():  # старий файл без нових колонок — оновлюємо лише рядок заголовка
+            text = path.read_text(encoding="utf-8-sig")
+            first, _, rest = text.partition("\n")
+            if first.rstrip("\r").count(",") + 1 < len(header):
+                path.write_text(",".join(header) + "\n" + rest, encoding="utf-8-sig")
+        append_csv(path, header,
                    [[tree["date"], t["n"], t["title"], t["link"], t["region"], t["score"], t["format"], t["summary"], t["consequence"],
                      ", ".join(t["entities"]), len(t["ids"]), "\n".join(tree["items"][str(i)][1] for i in t["ids"][:3]), "НОВА",
-                     f"{tree['run']}-T{t['n']}"] for t in tree["topics"]])
+                     f"{tree['run']}-T{t['n']}", t.get("take", ""), t.get("money", "")] for t in tree["topics"]])
 
 
 # ---------------- 4. Telegram ----------------
@@ -217,6 +248,8 @@ def digest(tree, failed, ai_err):
     else:
         if tree["summary"]:
             msg += f"\n🧭 {tree['summary']}\n"
+        if tree.get("money"):
+            msg += "\n💰 Висновок: як це перетворити на гроші\n" + "".join(f"• {m}\n" for m in tree["money"])
         msg += "\n🔝 Теми дня:\n"
         for t in tree["topics"]:
             msg += f"\n{t['n']}. [{t['score']}/10] {t['title']}\n   {t['link']} · {t['region']} · {t['format']} · згадок {len(t['ids'])}\n   ➜ {t['consequence']}\n"

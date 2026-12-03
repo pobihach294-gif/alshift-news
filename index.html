@@ -54,6 +54,18 @@ ul.news li:hover .t{color:var(--gold2)}
 ul.news small{color:var(--mute)}
 a{color:var(--cyan)}
 .rel{cursor:pointer;color:var(--ink);text-decoration:underline dotted var(--cyan)}
+.money{border-left:3px solid var(--gold);padding:8px 10px;background:#2a2112;border-radius:0 8px 8px 0}
+.money b{color:var(--gold2)}
+ol.plan{margin:0;padding-left:20px}ol.plan li{margin:0 0 8px}
+.why{display:block;color:var(--mute);font-size:13px;margin:2px 0 6px 12px}
+.pair{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;margin:6px 0 4px}
+.pair .box{padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#0f1b31;font-size:13.5px;cursor:pointer}
+.pair .box:hover{border-color:var(--gold)}
+.pair .arrow{color:var(--cyan);font-size:20px}
+#rels path.hit{stroke:transparent;stroke-width:16px;fill:none;cursor:pointer;pointer-events:stroke}
+#rels path.vis{pointer-events:none;transition:opacity .2s,stroke-width .2s}
+#rels path.vis.sel{stroke:#7FE7FF;stroke-dasharray:none;filter:drop-shadow(0 0 6px #4FD1E8)}
+#money{border-color:var(--gold);color:var(--gold2)}
 .hint{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);font-size:13px;color:var(--mute);z-index:3;text-align:center}
 #msg{position:fixed;inset:0;display:grid;place-items:center;color:var(--mute);font-size:16px;z-index:2;pointer-events:none}
 @media(max-width:700px){aside{top:auto;height:62vh;transform:translateY(110%)}aside.open{transform:none}.legend{display:none}h1{font-size:17px}}
@@ -67,6 +79,7 @@ a{color:var(--cyan)}
   <span class="grow"></span>
   <input id="q" type="search" placeholder="Пошук: Nvidia, Китай, ставки…" aria-label="Пошук">
   <select id="snap" aria-label="Знімок"><option value="latest">Останній знімок</option></select>
+  <button id="money">💰 Висновок</button>
   <button id="who">Хто з ким</button>
   <button id="fit">Вмістити</button>
   <button id="all">Розгорнути все</button>
@@ -75,7 +88,7 @@ a{color:var(--cyan)}
 <div id="msg">Завантажую дерево…</div>
 <div id="stage"><svg id="svg"><g id="z"><g id="rels"></g><g id="links"></g><g id="nodes"></g></g></svg></div>
 <div class="legend" id="legend"></div>
-<div class="hint" id="hint">Клік по гілочці — розгорнути листочки · клік по листку — уся інформація · коліщатко — масштаб</div>
+<div class="hint" id="hint">Клік по гілочці — розгорнути листочки · клік по листку — уся інформація · клік по синій лінії — чим пов'язані · коліщатко — масштаб</div>
 <aside id="panel"><button class="x" id="close" aria-label="Закрити">✕</button><div id="pc"></div></aside>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
@@ -103,7 +116,7 @@ async function load(which) {
     try { const r = await fetch(u + "?t=" + Date.now(), { cache: "no-store" }); if (r.ok) { d = await r.json(); break; } } catch (e) {}
   }
   if (!d) { $("msg").textContent = "Не вдалося завантажити знімок. Перевірте інтернет."; return; }
-  DATA = d; build(); $("msg").style.display = "none";
+  DATA = d; selRel = null; build(); $("msg").style.display = "none";
 }
 async function listSnapshots() {
   let ids = [];
@@ -206,11 +219,58 @@ function drawRels(nodes) {
   for (const t of DATA.topics || []) for (const o of t.links || []) if (t.n < o || !(byTopic[o]?.t.links || []).includes(t.n)) {
     if (pos[t.n] && pos[o]) pairs.push([pos[t.n], pos[o], t.n, o]);
   }
-  d3.select("#rels").selectAll("path").data(pairs, p => p[2] + "-" + p[3]).join("path")
-    .attr("d", ([a, b]) => `M${a.x},${a.y} Q${(a.x + b.x) / 2},${Math.min(a.y, b.y) - 90 - Math.abs(a.x - b.x) * .12} ${b.x},${b.y}`)
-    .attr("fill", "none").attr("stroke", "#4FD1E8").attr("stroke-width", 1.6).attr("stroke-dasharray", "5 6").attr("opacity", .45)
-    .attr("class", p => "rel r" + p[2] + " r" + p[3]);
+  const curve = ([a, b]) => `M${a.x},${a.y} Q${(a.x + b.x) / 2},${Math.min(a.y, b.y) - 90 - Math.abs(a.x - b.x) * .12} ${b.x},${b.y}`;
+  const g = d3.select("#rels").selectAll("g.relg").data(pairs, p => p[2] + "-" + p[3]).join(en => {
+    const g = en.append("g").attr("class", "relg");
+    g.append("path").attr("class", "vis").attr("fill", "none").attr("stroke", "#4FD1E8").attr("stroke-width", 1.6).attr("stroke-dasharray", "5 6").attr("opacity", .45);
+    g.append("path").attr("class", "hit").on("click", (e, p) => { e.stopPropagation(); showRel(p[2], p[3]); })
+      .append("title").text("Чим пов'язані ці теми");
+    return g;
+  });
+  g.select("path.vis").attr("d", curve).attr("class", p => "vis r" + p[2] + " r" + p[3] + (selRel && selRel.join() === [p[2], p[3]].join() ? " sel" : ""));
+  g.select("path.hit").attr("d", curve);
 }
+let selRel = null;
+function relWhy(a, b) { // пояснення зв'язку з обох боків
+  const ta = byTopic[a]?.t, tb = byTopic[b]?.t, w = [];
+  if (ta?.why?.[b]) w.push(ta.why[b]);
+  if (tb?.why?.[a] && tb.why[a] !== ta?.why?.[b]) w.push(tb.why[a]);
+  return w;
+}
+function markRel(a, b) {
+  d3.select("#rels").selectAll("path.vis").each(function () {
+    const on = this.classList.contains("r" + a) && this.classList.contains("r" + b);
+    d3.select(this).classed("sel", on).attr("opacity", on ? 1 : .07).attr("stroke-width", on ? 4 : 1.6);
+  });
+  d3.select("#nodes").selectAll("g.node")
+    .classed("hot", d => d.data.type === "topic" && (d.data.t.n === a || d.data.t.n === b))
+    .classed("dim", d => d.data.type !== "root" && !(d.data.type === "topic" && (d.data.t.n === a || d.data.t.n === b)));
+  d3.select("#links").selectAll("path.br").classed("dim", true);
+}
+function showRel(a, b) {
+  selRel = [a, b]; markRel(a, b);
+  const ta = byTopic[a].t, tb = byTopic[b].t, why = relWhy(a, b);
+  const common = (ta.entities || []).filter(e => (tb.entities || []).some(x => x.toLowerCase() === e.toLowerCase()));
+  let h = `<div class="meta"><span class="tag" style="border-color:#4FD1E8">зв'язок тем</span></div><h2>Чим пов'язані ці новини</h2>
+    <div class="pair"><div class="box" data-t="${a}">${esc(ta.title)}</div><span class="arrow">⇄</span><div class="box" data-t="${b}">${esc(tb.title)}</div></div>`;
+  h += why.length ? `<h3>Зв'язок</h3>${why.map(w => `<p class="cons">${esc(w)}</p>`).join("")}`
+    : `<h3>Зв'язок</h3><p><small>Пояснення з'явиться з наступного збору. Зараз видно лише спільних учасників і наслідки.</small></p>`;
+  if (common.length) h += `<h3>Спільні учасники</h3><div class="meta">${common.map(e => `<span class="tag ent" data-e="${esc(e)}">${esc(e)}</span>`).join("")}</div>`;
+  h += `<h3>Ланцюжок</h3><p class="cons">➜ ${esc(ta.consequence)}</p><p class="cons">➜ ${esc(tb.consequence)}</p>`;
+  const m = [ta, tb].filter(t => t.money);
+  if (m.length) h += `<h3>💰 Як заробити на цьому зв'язку</h3>${m.map(t => `<p class="money"><b>${esc(t.title)}:</b> ${esc(t.money)}</p>`).join("")}`;
+  $("pc").innerHTML = h; $("panel").classList.add("open");
+  // показати обидві теми й лінію між ними поруч із панеллю
+  const ns = d3.select("#nodes").selectAll("g.node").filter(d => d.data.type === "topic" && (d.data.t.n === a || d.data.t.n === b)).data();
+  if (ns.length === 2) {
+    const side = innerWidth > 700 ? 440 : 0, W = innerWidth - side, H = innerWidth > 700 ? innerHeight : innerHeight * .38;
+    const x0 = Math.min(ns[0].x, ns[1].x), x1 = Math.max(ns[0].x, ns[1].x);
+    const y0 = Math.min(ns[0].y, ns[1].y) - 90 - (x1 - x0) * .12 - 60, y1 = Math.max(ns[0].y, ns[1].y) + 30;
+    const s = Math.max(.15, Math.min(1.2, .8 * Math.min(W / Math.max(1, x1 - x0), H / Math.max(1, y1 - y0))));
+    svg.transition().duration(500).call(zoom.transform, d3.zoomIdentity.translate(W / 2 - s * (x0 + x1) / 2, 64 + (H - 64) / 2 - s * (y0 + y1) / 2).scale(s));
+  }
+}
+function clearRel() { if (!selRel) return; selRel = null; d3.select("#rels").selectAll("path.vis").classed("sel", false).attr("stroke-width", 1.6); }
 function fitAll(minScale = .6, animate = true) {
   const b = d3.select("#z").node().getBBox();
   const side = $("panel").classList.contains("open") && innerWidth > 700 ? 440 : 0;
@@ -230,6 +290,7 @@ function clickNode(d) {
   if (t !== "root") centerOn(key(d.data));
 }
 function show(x) {
+  if (selRel) { clearRel(); applyFocus(); }
   const P = $("pc"); let h = "";
   if (x.type === "topic") {
     const t = x.t, items = DATA.items;
@@ -237,9 +298,12 @@ function show(x) {
       <h2>${esc(t.title)}</h2><small>Сила теми ${esc(t.score)}/10 · згадок ${t.ids.length}</small>
       <div class="score"><span style="width:${(t.score || 0) * 10}%"></span></div>
       <p>${esc(t.summary)}</p><h3>Що далі в ланцюжку</h3><p class="cons">➜ ${esc(t.consequence)}</p>`;
+    if (t.take || t.money) h += `<h3>💰 Що з цього взяти й як заробити</h3>` +
+      (t.take ? `<p class="money"><b>Беремо:</b> ${esc(t.take)}</p>` : "") + (t.money ? `<p class="money"><b>Заробіток:</b> ${esc(t.money)}</p>` : "");
     if (t.entities?.length) h += `<h3>Хто учасники (клік — показати всі зв'язки)</h3><div class="meta">${t.entities.map(e => `<span class="tag ent${focus.entity === e ? " on" : ""}" data-e="${esc(e)}">${esc(e)}</span>`).join("")}</div>`;
     const rel = [...new Set([...(t.links || []), ...(DATA.topics || []).filter(o => (o.links || []).includes(t.n)).map(o => o.n)])].map(n => byTopic[n]).filter(Boolean);
-    if (rel.length) h += `<h3>Пов'язані теми</h3>${rel.map(r => `<p>· <span class="rel" data-t="${r.t.n}">${esc(r.t.title)}</span></p>`).join("")}`;
+    if (rel.length) h += `<h3>Пов'язані теми (клік по ⇄ — сам зв'язок)</h3>${rel.map(r => { const w = relWhy(t.n, r.t.n)[0];
+      return `<p>· <span class="rel" data-t="${r.t.n}">${esc(r.t.title)}</span> <span class="rel" data-ra="${t.n}" data-rb="${r.t.n}" title="Чим пов'язані">⇄</span>${w ? `<span class="why">${esc(w)}</span>` : ""}</p>`; }).join("")}`;
     h += `<h3>Новини (листочки)</h3><ul class="news">${t.ids.map(id => items[id]).filter(Boolean).map((it, i) => newsLi(t.ids[i], it)).join("")}</ul>`;
     highlightRels(t.n);
   } else if (x.type === "leaf") {
@@ -268,11 +332,23 @@ function overview() {
   const ent = {};
   for (const t of DATA.topics || []) for (const e of t.entities || []) (ent[e] ||= []).push(t.n);
   const top = Object.entries(ent).sort((a, b) => b[1].length - a[1].length).slice(0, 40);
-  return `<h2>Хто з ким пов'язаний сьогодні</h2>${DATA.summary ? `<p>${esc(DATA.summary)}</p>` : ""}
+  return `<h2>Хто з ким пов'язаний сьогодні</h2>${DATA.summary ? `<p>${esc(DATA.summary)}</p>` : ""}${moneyBlock()}
     <h3>Учасники (число — у скількох темах)</h3><div class="meta">${top.map(([e, l]) => `<span class="tag ent${focus.entity === e ? " on" : ""}" data-e="${esc(e)}">${esc(e)} · ${l.length}</span>`).join("")}</div>
     <h3>Регіони</h3><p>${Object.entries(DATA.perRegion || {}).map(([r, c]) => esc(r) + " " + c).join(" · ")}</p>`;
 }
+function moneyBlock() {
+  const plan = DATA.money || [], tops = (DATA.topics || []).filter(t => t.money);
+  if (!plan.length && !tops.length) return `<h3>💰 Висновок: як заробити</h3><p><small>З'явиться після наступного збору.</small></p>`;
+  let h = `<h3>💰 Висновок: як це перетворити на гроші</h3>`;
+  if (plan.length) h += `<ol class="plan">${plan.map(p => `<li>${esc(p)}</li>`).join("")}</ol>`;
+  if (tops.length) h += `<h3>Можливості по темах</h3>${tops.slice().sort((a, b) => b.score - a.score).slice(0, 8)
+    .map(t => `<p class="money"><span class="rel" data-t="${t.n}"><b>${esc(t.title)}</b></span><br>${esc(t.money)}</p>`).join("")}`;
+  return h + `<p><small>Це ідеї для бізнесу й контенту, не інвестиційні поради. Факти перевіряйте в першоджерелі.</small></p>`;
+}
+function showMoney() { clearRel(); $("pc").innerHTML = `<h2>Висновок дня</h2>${DATA.summary ? `<p>${esc(DATA.summary)}</p>` : ""}${moneyBlock()}`; $("panel").classList.add("open"); }
+$("money").onclick = showMoney;
 $("pc").addEventListener("click", e => {
+  const r = e.target.closest("[data-ra]"); if (r) { showRel(+r.dataset.ra, +r.dataset.rb); return; }
   const el = e.target.closest("[data-e],[data-t],[data-n],[data-q]"); if (!el) return;
   if (el.dataset.e) { focus.entity = focus.entity === el.dataset.e ? null : el.dataset.e; applyFocus(); el.classList.toggle("on"); return; }
   if (el.dataset.q) { $("q").value = el.dataset.q; focus.query = el.dataset.q.toLowerCase(); applyFocus(); return; }
@@ -283,7 +359,7 @@ function centerOn(k) {
   const n = d3.select("#nodes").selectAll("g.node").filter(d => key(d.data) === k).datum(); if (!n) return;
   const s = d3.zoomTransform(svg.node()).k; svg.transition().duration(450).call(zoom.transform, d3.zoomIdentity.translate(innerWidth / 2 - n.x * s, innerHeight / 2 - n.y * s).scale(s));
 }
-function highlightRels(n) { d3.select("#rels").selectAll("path").attr("opacity", function () { return this.classList.contains("r" + n) ? .95 : .2; }); }
+function highlightRels(n) { d3.select("#rels").selectAll("path.vis").attr("opacity", function () { return this.classList.contains("r" + n) ? .95 : .2; }); }
 function applyFocus() {
   const q = focus.query, e = focus.entity, r = focus.region, any = q || e || r;
   const match = d => {
@@ -295,7 +371,8 @@ function applyFocus() {
   };
   d3.select("#nodes").selectAll("g.node").classed("dim", d => any && match(d) === false).classed("hot", d => any && match(d) === true);
   d3.select("#links").selectAll("path.br").classed("dim", !!any);
-  if (!any) d3.select("#rels").selectAll("path").attr("opacity", .45);
+  if (!any && !selRel) d3.select("#rels").selectAll("path.vis").attr("opacity", .45);
+  if (selRel) markRel(selRel[0], selRel[1]);
 }
 function legend() {
   $("legend").innerHTML = Object.entries(REG_COL).map(([r, c]) => `<span class="chip" data-r="${esc(r)}"><i style="background:${c}"></i>${esc(r)}</span>`).join("");
@@ -311,8 +388,8 @@ let qt; $("q").addEventListener("input", e => { clearTimeout(qt); qt = setTimeou
       if (hit && x._children) { x.children = x._children; x._children = null; } return hit || (x.type === "topic" && x.name.toLowerCase().includes(focus.query)); };
     open(ROOT); render(false);
   } else applyFocus(); }, 250); });
-$("close").onclick = () => { $("panel").classList.remove("open"); applyFocus(); };
-svg.on("click", () => { focus.entity = null; applyFocus(); });
+$("close").onclick = () => { $("panel").classList.remove("open"); clearRel(); applyFocus(); };
+svg.on("click", () => { focus.entity = null; clearRel(); applyFocus(); });
 $("fit").onclick = fitAll;
 $("all").onclick = () => { const walk = x => { if (x._children) { x.children = x._children; x._children = null; } (x.children || []).forEach(walk); };
   (ROOT.children || []).filter(c => c.type !== "rest").forEach(walk); render(true); };
