@@ -222,7 +222,9 @@ def save(tree, items, now):
     DATA.mkdir(exist_ok=True)
     (DATA / "archive").mkdir(exist_ok=True)
     js = json.dumps(tree, ensure_ascii=False, separators=(",", ":"))
-    (DATA / "tree-latest.json").write_text(js, encoding="utf-8")
+    # Збір без тем (АІ не відповів) не затирає останнє робоче дерево на сайті.
+    if tree["topics"] or not (DATA / "tree-latest.json").exists():
+        (DATA / "tree-latest.json").write_text(js, encoding="utf-8")
     (DATA / "archive" / f"tree-{tree['run']}.json").write_text(js, encoding="utf-8")
     snaps = sorted((p.stem[5:] for p in (DATA / "archive").glob("tree-*.json")), reverse=True)
     (DATA / "snapshots.json").write_text(json.dumps(snaps[:60]), encoding="utf-8")
@@ -255,7 +257,10 @@ def digest(tree, failed, ai_err):
     if failed:
         msg += f"Не відповіли стрічки: {', '.join(failed)}\n"
     if not tree["topics"]:
-        msg += f"\n⚠️ Теми не зібрано: {ai_err or 'немає відповіді'}. Новини збережено.\n"
+        err = ai_err or "немає відповіді"
+        if "no credits" in err or "insufficient_quota" in err:
+            err = "на рахунку OpenAI закінчились кредити — поповніть: platform.openai.com/settings/organization/billing"
+        msg += f"\n⚠️ Теми не зібрано: {err[:300]}. Новини збережено, на сайті лишилось попереднє дерево.\n"
     else:
         if tree["summary"]:
             msg += f"\n🧭 {tree['summary']}\n"
