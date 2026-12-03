@@ -2,8 +2,11 @@ name: ALShift — збір новин
 
 on:
   schedule:
-    # 03:30 і 15:30 UTC = 05:30 і 17:30 за Києвом узимку (влітку на годину пізніше)
+    # 03:30 і 15:30 UTC = 05:30 і 17:30 за Києвом узимку (влітку на годину пізніше).
+    # GitHub інколи пропускає запуски за розкладом, тому є два запасні; зайвий запуск сам себе пропустить.
     - cron: "30 3,15 * * *"
+    - cron: "15 4,16 * * *"
+    - cron: "5 5,17 * * *"
   workflow_dispatch: {}   # кнопка «Run workflow» для ручного запуску
 
 permissions:
@@ -19,12 +22,25 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 20
+
+      - name: Чи потрібен збір
+        id: need
+        run: |
+          last=$(git log -1 --format=%ct -- data/tree-latest.json || echo 0)
+          age=$(( $(date +%s) - ${last:-0} ))
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$age" -lt 7200 ]; then
+            echo "Останній збір $((age/60)) хв тому — запасний запуск не потрібен"; echo "run=no" >> "$GITHUB_OUTPUT"
+          else echo "run=yes" >> "$GITHUB_OUTPUT"; fi
 
       - uses: actions/setup-python@v5
+        if: steps.need.outputs.run == 'yes'
         with:
           python-version: "3.12"
 
       - name: Зібрати новини, теми й зведення
+        if: steps.need.outputs.run == 'yes'
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -33,6 +49,7 @@ jobs:
         run: python collector/collect.py
 
       - name: Зберегти банки в репозиторій
+        if: steps.need.outputs.run == 'yes'
         run: |
           git config user.name "alshift-bot"
           git config user.email "alshift-bot@users.noreply.github.com"
