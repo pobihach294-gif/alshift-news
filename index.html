@@ -355,7 +355,17 @@ function overview() {
   const ent = {};
   for (const t of DATA.topics || []) for (const e of t.entities || []) (ent[e] ||= []).push(t.n);
   const top = Object.entries(ent).sort((a, b) => b[1].length - a[1].length).slice(0, 40);
-  return `<h2>Хто з ким пов'язаний сьогодні</h2>${DATA.summary ? `<p>${esc(DATA.summary)}</p>` : ""}${moneyBlock()}
+  // усі зв'язки між темами, по одному на пару
+  const seen = new Set(), pairs = [];
+  for (const t of DATA.topics || []) for (const o of t.links || []) {
+    const k = [Math.min(t.n, o), Math.max(t.n, o)].join("-");
+    if (!seen.has(k) && byTopic[o]) { seen.add(k); pairs.push([t.n, o]); }
+  }
+  const pairHtml = pairs.map(([a, b]) => { const w = relWhy(a, b)[0];
+    return `<div class="whyc" style="cursor:pointer" data-ra="${a}" data-rb="${b}"><b>${esc(byTopic[a].t.title)}</b> ⇄ <b>${esc(byTopic[b].t.title)}</b>${w ? `<br><span style="opacity:.85">${esc(w)}</span>` : ""}</div>`; }).join("");
+  return `<h2>Хто з ким пов'язаний сьогодні</h2>
+    <p class="note">Клік по зв'язку — підсвітити його в дереві. Клік по учаснику — показати всі його теми.</p>
+    <h3 class="hl cyan">🔗 Зв'язки між темами · ${pairs.length}</h3>${pairHtml || `<p><small>Сьогодні зв'язків не знайдено.</small></p>`}
     <h3>Учасники (число — у скількох темах)</h3><div class="meta">${top.map(([e, l]) => `<span class="tag ent${focus.entity === e ? " on" : ""}" data-e="${esc(e)}">${esc(e)} · ${l.length}</span>`).join("")}</div>
     <h3>Регіони</h3><p>${Object.entries(DATA.perRegion || {}).map(([r, c]) => esc(r) + " " + c).join(" · ")}</p>`;
 }

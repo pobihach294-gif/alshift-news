@@ -111,7 +111,7 @@ INSTRUCTIONS = (
     "4) consequence_uk: одне речення — до якого наступного рішення чи події це веде або наслідком чого є (ланцюжок). "
     "5) format: «комікс» для сюжетів з яскравою історією й цифрою, «карусель» для пояснень, «пост» для коротких фактів, «резерв» для слабших. "
     "6) entities: 2–6 головних учасників сюжету — компанії, країни, організації, політики й люди (короткі назви, латиницею для брендів). "
-    "7) links_to: інші сюжети (to — номер з 1 за порядком у твоєму списку topics), з якими цей пов'язаний причинно або спільними учасниками; "
+    "7) n — унікальний номер сюжету (1, 2, 3… у порядку списку). links_to: інші сюжети (to — їхній n), з якими цей пов'язаний причинно або спільними учасниками; "
     "why_uk — одне конкретне речення, ЧИМ саме вони пов'язані (хто спільний, що з чого випливає, куди йдуть гроші). "
     "8) take_uk: одне-два речення — що з цього практично взяти людині чи невеликій команді: яку навичку, нішу, попит чи зміну цін це відкриває. "
     "9) money_uk: одне-два речення — конкретний чесний спосіб заробити на цьому: послуга, продукт, контент на замовлення, консультація, спонсор чи партнер, "
@@ -127,10 +127,10 @@ SCHEMA = {"type": "object", "additionalProperties": False, "required": ["day_sum
     "day_summary_uk": {"type": "string"},
     "money_plan_uk": {"type": "array", "items": {"type": "string"}},
     "topics": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-        "required": ["title_uk", "link", "region", "score", "format", "summary_uk", "consequence_uk", "take_uk", "money_uk",
+        "required": ["n", "title_uk", "link", "region", "score", "format", "summary_uk", "consequence_uk", "take_uk", "money_uk",
                      "entities", "markets", "links_to", "ids"],
         "properties": {
-            "title_uk": {"type": "string"}, "link": {"type": "string", "enum": LINKS}, "region": {"type": "string"},
+            "n": {"type": "integer"}, "title_uk": {"type": "string"}, "link": {"type": "string", "enum": LINKS}, "region": {"type": "string"},
             "score": {"type": "integer"}, "format": {"type": "string", "enum": ["комікс", "карусель", "пост", "резерв"]},
             "summary_uk": {"type": "string"}, "consequence_uk": {"type": "string"},
             "take_uk": {"type": "string"}, "money_uk": {"type": "string"},
@@ -171,8 +171,11 @@ def ask_ai(items):
 def build_tree(run, now, items, raw, n_sources, res):
     by_id = {i["id"]: i for i in items}
     topics = []
-    for k, t in enumerate((res or {}).get("topics", []), 1):
-        t = dict(t, orig=k, ids=[i for i in t.get("ids", []) if i in by_id])
+    raw_topics = (res or {}).get("topics", [])
+    ns = [t.get("n") for t in raw_topics]
+    use_n = all(isinstance(x, int) for x in ns) and len(set(ns)) == len(ns)  # номери АІ унікальні — беремо їх
+    for k, t in enumerate(raw_topics, 1):
+        t = dict(t, orig=t["n"] if use_n else k, ids=[i for i in t.get("ids", []) if i in by_id])
         topics.append(t)
     topics = sorted(topics, key=lambda t: -(t.get("score") or 0))[:15]
     renum = {t["orig"]: n for n, t in enumerate(topics, 1)}
