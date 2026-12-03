@@ -1,0 +1,242 @@
+[
+ {
+  "key": "gn-ai",
+  "name": "Google News: АІ",
+  "topic": "АІ",
+  "region": "Світ",
+  "url": "https://news.google.com/rss/search?q=%22artificial%20intelligence%22%20OR%20OpenAI%20OR%20Anthropic%20OR%20%22AI%20model%22%20OR%20DeepMind%20when%3A1d&hl=en-US&gl=US&ceid=US:en",
+  "enabled": true
+ },
+ {
+  "key": "gn-chips",
+  "name": "Google News: чіпи",
+  "topic": "Чіпи",
+  "region": "Світ",
+  "url": "https://news.google.com/rss/search?q=semiconductor%20OR%20chipmaker%20OR%20Nvidia%20OR%20TSMC%20OR%20ASML%20OR%20%22SK%20Hynix%22%20when%3A1d&hl=en-US&gl=US&ceid=US:en",
+  "enabled": true
+ },
+ {
+  "key": "gn-dc",
+  "name": "Google News: дата-центри й охолодження",
+  "topic": "Інфраструктура",
+  "region": "Світ",
+  "url": "https://news.google.com/rss/search?q=%22data%20center%22%20OR%20%22data%20centre%22%20OR%20%22liquid%20cooling%22%20OR%20%22AI%20infrastructure%22%20when%3A1d&hl=en-US&gl=US&ceid=US:en",
+  "enabled": true
+ },
+ {
+  "key": "gn-energy",
+  "name": "Google News: енергія для АІ",
+  "topic": "Енергія",
+  "region": "Світ",
+  "url": "https://news.google.com/rss/search?q=%22power%20grid%22%20OR%20%22nuclear%20power%22%20OR%20%22electricity%20demand%22%20OR%20%22energy%20for%20AI%22%20when%3A1d&hl=en-US&gl=US&ceid=US:en",
+  "enabled": true
+ },
+ {
+  "key": "gn-startups",
+  "name": "Google News: стартапи",
+  "topic": "Стартапи",
+  "region": "Світ",
+  "url": "https://news.google.com/rss/search?q=startup%20raises%20OR%20%22Series%20A%22%20OR%20%22Series%20B%22%20OR%20%22seed%20round%22%20OR%20unicorn%20when%3A1d&hl=en-US&gl=US&ceid=US:en",
+  "enabled": true
+ },
+ {
+  "key": "gn-vc",
+  "name": "Google News: великий капітал",
+  "topic": "Капітал",
+  "region": "Світ",
+  "url": "https://news.google.com/rss/search?q=BlackRock%20OR%20SoftBank%20OR%20%22sovereign%20wealth%20fund%22%20OR%20%22private%20equity%22%20OR%20%22venture%20capital%22%20when%3A1d&hl=en-US&gl=US&ceid=US:en",
+  "enabled": true
+ },
+ {
+  "key": "gn-banks",
+  "name": "Google News: банки й ставки",
+  "topic": "Банки",
+  "region": "Світ",
+  "url": "https://news.google.com/rss/search?q=%22central%20bank%22%20OR%20%22Federal%20Reserve%22%20OR%20ECB%20OR%20%22Bank%20of%20Japan%22%20OR%20%22interest%20rates%22%20when%3A1d&hl=en-US&gl=US&ceid=US:en",
+  "enabled": true
+ },
+ {
+  "key": "gn-markets",
+  "name": "Google News: ціни й ринки",
+  "topic": "Ціни",
+  "region": "Світ",
+  "url": "https://news.google.com/rss/search?q=%22oil%20prices%22%20OR%20%22gold%20price%22%20OR%20inflation%20OR%20%22stock%20market%22%20OR%20%22bond%20yields%22%20when%3A1d&hl=en-US&gl=US&ceid=US:en",
+  "enabled": true
+ },
+ {
+  "key": "gn-bigtech",
+  "name": "Google News: Big Tech",
+  "topic": "Технології",
+  "region": "Світ",
+  "url": "https://news.google.com/rss/search?q=Apple%20OR%20Microsoft%20OR%20Alphabet%20OR%20Amazon%20OR%20Meta%20OR%20Tesla%20when%3A1d&hl=en-US&gl=US&ceid=US:en",
+  "enabled": true
+ },
+ {
+  "key": "gn-space",
+  "name": "Google News: космос",
+  "topic": "Космос",
+  "region": "Світ",
+  "url": "https://news.google.com/rss/search?q=SpaceX%20OR%20NASA%20OR%20satellite%20OR%20%22rocket%20launch%22%20OR%20%22space%20station%22%20when%3A1d&hl=en-US&gl=US&ceid=US:en",
+  "enabled": true
+ },
+ {
+  "key": "gn-science",
+  "name": "Google News: наука",
+  "topic": "Наука",
+  "region": "Світ",
+  "url": "https://news.google.com/rss/search?q=scientists%20breakthrough%20OR%20%22new%20study%22%20OR%20%22researchers%20found%22%20when%3A1d&hl=en-US&gl=US&ceid=US:en",
+  "enabled": true
+ },
+ {
+  "key": "gn-psy",
+  "name": "Google News: психологія",
+  "topic": "Психологія",
+  "region": "Світ",
+  "url": "https://news.google.com/rss/search?q=psychology%20OR%20%22mental%20health%22%20OR%20%22human%20behavior%22%20OR%20neuroscience%20when%3A1d&hl=en-US&gl=US&ceid=US:en",
+  "enabled": true
+ },
+ {
+  "key": "gn-leaders",
+  "name": "Google News: політики й рішення",
+  "topic": "Політика",
+  "region": "Світ",
+  "url": "https://news.google.com/rss/search?q=Trump%20OR%20%22Xi%20Jinping%22%20OR%20%22von%20der%20Leyen%22%20OR%20Zelensky%20OR%20%22prime%20minister%22%20tariffs%20OR%20economy%20OR%20technology%20when%3A1d&hl=en-US&gl=US&ceid=US:en",
+  "enabled": true
+ },
+ {
+  "key": "gn-us",
+  "name": "Google News: США",
+  "topic": "Політика",
+  "region": "США",
+  "url": "https://news.google.com/rss/search?q=%22White%20House%22%20OR%20Congress%20OR%20%22Commerce%20Department%22%20AI%20OR%20chips%20OR%20tariffs%20when%3A1d&hl=en-US&gl=US&ceid=US:en",
+  "enabled": true
+ },
+ {
+  "key": "gn-eu",
+  "name": "Google News: Європа",
+  "topic": "Політика",
+  "region": "Європа",
+  "url": "https://news.google.com/rss/search?q=%22European%20Commission%22%20OR%20%22EU%20AI%20Act%22%20OR%20%22European%20Union%22%20technology%20OR%20economy%20when%3A1d&hl=en-US&gl=US&ceid=US:en",
+  "enabled": true
+ },
+ {
+  "key": "gn-jp",
+  "name": "Google News: Японія",
+  "topic": "Регіони",
+  "region": "Японія",
+  "url": "https://news.google.com/rss/search?q=Japan%20AI%20OR%20semiconductor%20OR%20economy%20OR%20technology%20OR%20Toyota%20OR%20SoftBank%20when%3A1d&hl=en-US&gl=US&ceid=US:en",
+  "enabled": true
+ },
+ {
+  "key": "gn-kr",
+  "name": "Google News: Корея",
+  "topic": "Регіони",
+  "region": "Корея",
+  "url": "https://news.google.com/rss/search?q=%22South%20Korea%22%20OR%20Samsung%20OR%20%22SK%20Hynix%22%20OR%20Hyundai%20AI%20OR%20chips%20OR%20economy%20when%3A1d&hl=en-US&gl=US&ceid=US:en",
+  "enabled": true
+ },
+ {
+  "key": "gn-cn",
+  "name": "Google News: Китай",
+  "topic": "Регіони",
+  "region": "Китай",
+  "url": "https://news.google.com/rss/search?q=China%20AI%20OR%20chips%20OR%20Huawei%20OR%20DeepSeek%20OR%20Alibaba%20OR%20economy%20when%3A1d&hl=en-US&gl=US&ceid=US:en",
+  "enabled": true
+ },
+ {
+  "key": "gn-ua-tech",
+  "name": "Google News: Україна — технології",
+  "topic": "Технології",
+  "region": "Україна",
+  "url": "https://news.google.com/rss/search?q=%D1%88%D1%82%D1%83%D1%87%D0%BD%D0%B8%D0%B9%20%D1%96%D0%BD%D1%82%D0%B5%D0%BB%D0%B5%D0%BA%D1%82%20OR%20%D1%82%D0%B5%D1%85%D0%BD%D0%BE%D0%BB%D0%BE%D0%B3%D1%96%D1%97%20OR%20%D1%81%D1%82%D0%B0%D1%80%D1%82%D0%B0%D0%BF%20OR%20IT%20%D0%A3%D0%BA%D1%80%D0%B0%D1%97%D0%BD%D0%B0%20when%3A1d&hl=uk&gl=UA&ceid=UA:uk",
+  "enabled": true
+ },
+ {
+  "key": "gn-ua-econ",
+  "name": "Google News: Україна — економіка й банки",
+  "topic": "Банки",
+  "region": "Україна",
+  "url": "https://news.google.com/rss/search?q=%D0%9D%D0%91%D0%A3%20OR%20%D0%B1%D0%B0%D0%BD%D0%BA%D0%B8%20OR%20%D1%96%D0%BD%D0%B2%D0%B5%D1%81%D1%82%D0%B8%D1%86%D1%96%D1%97%20OR%20%D0%B5%D0%BA%D0%BE%D0%BD%D0%BE%D0%BC%D1%96%D0%BA%D0%B0%20OR%20%D0%B3%D1%80%D0%B8%D0%B2%D0%BD%D1%8F%20when%3A1d&hl=uk&gl=UA&ceid=UA:uk",
+  "enabled": true
+ },
+ {
+  "key": "gn-ua-pol",
+  "name": "Google News: Україна — політика",
+  "topic": "Політика",
+  "region": "Україна",
+  "url": "https://news.google.com/rss/search?q=%D0%92%D0%B5%D1%80%D1%85%D0%BE%D0%B2%D0%BD%D0%B0%20%D0%A0%D0%B0%D0%B4%D0%B0%20OR%20%D0%9A%D0%B0%D0%B1%D0%BC%D1%96%D0%BD%20OR%20%D0%BF%D1%80%D0%B5%D0%B7%D0%B8%D0%B4%D0%B5%D0%BD%D1%82%20OR%20%D1%83%D1%80%D1%8F%D0%B4%20%D1%80%D1%96%D1%88%D0%B5%D0%BD%D0%BD%D1%8F%20when%3A1d&hl=uk&gl=UA&ceid=UA:uk",
+  "enabled": true
+ },
+ {
+  "key": "openai",
+  "name": "OpenAI News",
+  "topic": "АІ",
+  "region": "США",
+  "url": "https://openai.com/news/rss.xml",
+  "enabled": true
+ },
+ {
+  "key": "deepmind",
+  "name": "Google DeepMind",
+  "topic": "АІ",
+  "region": "Світ",
+  "url": "https://deepmind.google/blog/feed/basic/",
+  "enabled": true
+ },
+ {
+  "key": "nvidia",
+  "name": "NVIDIA Blog",
+  "topic": "Чіпи",
+  "region": "США",
+  "url": "https://blogs.nvidia.com/feed/",
+  "enabled": true
+ },
+ {
+  "key": "techcrunch",
+  "name": "TechCrunch",
+  "topic": "Стартапи",
+  "region": "США",
+  "url": "https://techcrunch.com/feed/",
+  "enabled": true
+ },
+ {
+  "key": "hn",
+  "name": "Hacker News (300+)",
+  "topic": "Технології",
+  "region": "Світ",
+  "url": "https://hnrss.org/frontpage?points=300",
+  "enabled": true
+ },
+ {
+  "key": "sciencedaily",
+  "name": "ScienceDaily",
+  "topic": "Наука",
+  "region": "Світ",
+  "url": "https://www.sciencedaily.com/rss/top/science.xml",
+  "enabled": true
+ },
+ {
+  "key": "epravda",
+  "name": "Економічна правда",
+  "topic": "Капітал",
+  "region": "Україна",
+  "url": "https://www.epravda.com.ua/rss/",
+  "enabled": true
+ },
+ {
+  "key": "dcd",
+  "name": "DatacenterDynamics",
+  "topic": "Інфраструктура",
+  "region": "Світ",
+  "url": "https://www.datacenterdynamics.com/en/rss/",
+  "enabled": true
+ },
+ {
+  "key": "spacenews",
+  "name": "SpaceNews",
+  "topic": "Космос",
+  "region": "Світ",
+  "url": "https://spacenews.com/feed/",
+  "enabled": true
+ }
+]

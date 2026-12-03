@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Дерево новин ALShift</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: редакційний штаб уночі — спокійно, точно, з одним теплим акцентом.
+   IDEA: живе дерево подій: стовбур ALShift, гілки — ланки ланцюжка, гілочки — теми, листочки — окремі новини.
+   PICTURE: дерево на весь екран, яке росте вгору; клік розгортає гілочку й відкриває серцевину листка.
+   COLOUR and TYPE: глибокий синій ALShift, золото стовбура, бірюза зв'язків; листя за регіонами. Manrope.
+   LAYOUT: верхня смуга з пошуком, полотно дерева, праворуч картка з усією інформацією. */
+:root{--bg:#040814;--bg2:#0B172C;--ink:#EAF0FA;--mute:#93A3BD;--gold:#E9BD6B;--gold2:#FFE3A3;--cyan:#4FD1E8;--line:#1D2B47}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(1200px 700px at 50% 110%,#13264a 0%,var(--bg) 60%);color:var(--ink);font:15px/1.5 Manrope,"Segoe UI",system-ui,sans-serif;overflow:hidden}
+header{position:fixed;inset:0 0 auto 0;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding:12px 16px;background:linear-gradient(#040814ee,#04081400);z-index:5}
+h1{margin:0;font-size:20px;font-weight:800;letter-spacing:.2px}
+h1 b{color:var(--gold)}
+.stat{color:var(--mute);font-size:13px}
+.grow{flex:1}
+input,select,button{font:inherit;font-size:14px;color:var(--ink);background:var(--bg2);border:1px solid var(--line);border-radius:10px;height:38px;padding:0 12px}
+input{width:min(280px,60vw)}
+button{cursor:pointer}button:hover,select:hover{border-color:var(--gold)}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.legend{position:fixed;left:16px;bottom:14px;display:flex;flex-wrap:wrap;gap:6px;z-index:4;max-width:60vw}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:4px 10px;border-radius:99px;background:#0B172Ccc;border:1px solid var(--line);cursor:pointer;user-select:none}
+.chip i{width:10px;height:10px;border-radius:50% 0;display:inline-block}
+.chip.on{border-color:var(--gold);color:var(--gold2)}
+#stage{position:fixed;inset:0}
+svg{width:100%;height:100%;display:block;cursor:grab}
+svg:active{cursor:grabbing}
+.lbl{font-size:13px;fill:var(--ink);paint-order:stroke;stroke:#040814;stroke-width:4px;stroke-linejoin:round;pointer-events:none}
+.lbl.big{font-size:17px;font-weight:800;fill:var(--gold2)}
+.node{cursor:pointer}
+.dim{opacity:.13}
+.hot circle,.hot path{stroke:#fff;stroke-width:2.5px}
+aside{position:fixed;top:64px;right:12px;bottom:12px;width:min(410px,calc(100vw - 24px));background:#0A1426f2;border:1px solid var(--line);border-radius:16px;padding:18px 18px 22px;overflow:auto;z-index:6;transform:translateX(110%);transition:transform .25s ease;box-shadow:0 20px 60px #0008}
+aside.open{transform:none}
+aside h2{font-size:19px;line-height:1.25;margin:4px 0 10px;text-wrap:balance}
+aside h3{font-size:13px;color:var(--mute);font-weight:600;margin:16px 0 6px}
+aside p{margin:0 0 8px}
+.x{position:absolute;top:10px;right:10px;width:36px;height:36px;padding:0;border-radius:50%}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.tag{font-size:12px;padding:2px 9px;border-radius:99px;background:#13213b;border:1px solid var(--line)}
+.score{height:6px;border-radius:9px;background:#13213b;overflow:hidden;margin:6px 0 12px}.score span{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2))}
+.cons{border-left:3px solid var(--cyan);padding:6px 10px;background:#0f2238;border-radius:0 8px 8px 0}
+.ent{cursor:pointer}.ent:hover,.ent.on{border-color:var(--gold);color:var(--gold2)}
+ul.news{list-style:none;margin:0;padding:0}
+ul.news li{padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer}
+ul.news li:hover .t{color:var(--gold2)}
+ul.news small{color:var(--mute)}
+a{color:var(--cyan)}
+.rel{cursor:pointer;color:var(--ink);text-decoration:underline dotted var(--cyan)}
+.hint{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);font-size:13px;color:var(--mute);z-index:3;text-align:center}
+#msg{position:fixed;inset:0;display:grid;place-items:center;color:var(--mute);font-size:16px;z-index:2;pointer-events:none}
+@media(max-width:700px){aside{top:auto;height:62vh;transform:translateY(110%)}aside.open{transform:none}.legend{display:none}h1{font-size:17px}}
+@media(prefers-reduced-motion:reduce){aside{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Дерево новин <b>ALShift</b></h1>
+  <span class="stat" id="stat">Завантажую…</span>
+  <span class="grow"></span>
+  <input id="q" type="search" placeholder="Пошук: Nvidia, Китай, ставки…" aria-label="Пошук">
+  <select id="snap" aria-label="Знімок"><option value="latest">Останній знімок</option></select>
+  <button id="who">Хто з ким</button>
+  <button id="fit">Вмістити</button>
+  <button id="all">Розгорнути все</button>
+  <button id="none">Згорнути</button>
+</header>
+<div id="msg">Завантажую дерево…</div>
+<div id="stage"><svg id="svg"><g id="z"><g id="rels"></g><g id="links"></g><g id="nodes"></g></g></svg></div>
+<div class="legend" id="legend"></div>
+<div class="hint" id="hint">Клік по гілочці — розгорнути листочки · клік по листку — уся інформація · коліщатко — масштаб</div>
+<aside id="panel"><button class="x" id="close" aria-label="Закрити">✕</button><div id="pc"></div></aside>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script>
+{
+const BASE = "https://res.cloudinary.com/tjnlynbm/raw/upload/alshift-data/";
+const LINK_COL = {"Капітал":"#E9BD6B","Наука":"#7BD389","Дані й безпека":"#4FD1E8","Енергія":"#FFB04A","Інфраструктура":"#5FA8FF",
+  "Чіпи":"#B48CFF","Держави й політика":"#FF7A6B","Галузі":"#3CC7A0","Робота й люди":"#FF9FC0","Космос":"#9DB4FF","Ринки й ціни":"#F4D35E"};
+const REG_COL = {"США":"#4FD1E8","Європа":"#7AA2FF","Китай":"#FF6B5B","Японія":"#FF9FC0","Корея":"#B48CFF","Україна":"#FFD54A","Світ":"#7BD389"};
+const ORDER = Object.keys(LINK_COL);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $ = id => document.getElementById(id);
+const svg = d3.select("#svg"), gz = d3.select("#z");
+const zoom = d3.zoom().scaleExtent([.08, 4]).on("zoom", e => gz.attr("transform", e.transform));
+svg.call(zoom).on("dblclick.zoom", null);
+
+let DATA = null, ROOT = null, byTopic = {}, focus = { entity: null, query: "", region: null };
+
+// ---------- data ----------
+async function load(which) {
+  $("msg").style.display = "grid";
+  const urls = which === "latest" ? ["data/tree-latest.json", BASE + "tree-latest.json"] : ["data/archive/tree-" + which + ".json"];
+  let d = null;
+  for (const u of urls) {
+    try { const r = await fetch(u + "?t=" + Date.now(), { cache: "no-store" }); if (r.ok) { d = await r.json(); break; } } catch (e) {}
+  }
+  if (!d) { $("msg").textContent = "Не вдалося завантажити знімок. Перевірте інтернет."; return; }
+  DATA = d; build(); $("msg").style.display = "none";
+}
+async function listSnapshots() {
+  let ids = [];
+  try { const r = await fetch("data/snapshots.json?t=" + Date.now(), { cache: "no-store" }); if (r.ok) ids = await r.json(); } catch (e) {}
+  for (const id of ids) {
+    const o = document.createElement("option"); o.value = id;
+    o.textContent = id.slice(6, 8) + "." + id.slice(4, 6) + " · " + id.slice(9) + ":00";
+    $("snap").append(o);
+  }
+}
+
+// ---------- hierarchy ----------
+function build() {
+  const items = DATA.items || {}, used = new Set();
+  byTopic = {};
+  const branches = {};
+  for (const t of DATA.topics || []) {
+    const leaves = (t.ids || []).filter(id => items[id]).map(id => (used.add(String(id)), leaf(id, items[id], t)));
+    const node = { type: "topic", name: t.title, t, _children: leaves, children: null };
+    byTopic[t.n] = node;
+    (branches[t.link] ||= { type: "link", name: t.link, children: [] }).children.push(node);
+  }
+  const rest = {};
+  for (const [id, it] of Object.entries(items)) if (!used.has(id)) (rest[it[3]] ||= []).push(leaf(id, it, null));
+  const restNode = { type: "rest", name: "Решта новин", children: null,
+    _children: Object.entries(rest).sort((a, b) => b[1].length - a[1].length)
+      .map(([r, ls]) => ({ type: "group", name: r, _children: ls, children: null })) };
+  ROOT = { type: "root", name: "ALShift", children: ORDER.filter(k => branches[k]).map(k => branches[k]).concat(restNode.
+    _children.length ? [restNode] : []) };
+  const topics = (DATA.topics || []).length;
+  $("stat").textContent = (DATA.total ?? Object.keys(items).length) + " новин · " + topics + " тем · " + (DATA.sources ?? "?") +
+    " стрічок · знімок " + (DATA.date || "") + " " + (DATA.hour || "") + ":00";
+  legend(); render("instant");
+}
+function leaf(id, it, t) { return { type: "leaf", id, name: it[0], it, topic: t }; }
+
+// ---------- render ----------
+const Y = [0, -200, -430, -600];
+function render(fit) {
+  const h = d3.hierarchy(ROOT, d => d.children);
+  d3.tree().nodeSize([24, 1]).separation((a, b) => {
+    if (a.data.type === "leaf" && b.data.type === "leaf") return a.parent === b.parent ? 1 : 2.2;
+    if (a.depth <= 1 && b.depth <= 1) return 9;
+    return a.parent === b.parent ? 7.5 : 9;
+  })(h);
+  const nodes = h.descendants();
+  for (const n of nodes) {
+    n.y = Y[n.depth] ?? n.depth * -180;
+    if (n.data.type === "leaf") n.y -= (n.parent.children.indexOf(n) % 4) * 22;
+  }
+  // links (branches)
+  const lk = d3.select("#links").selectAll("path.br").data(h.links(), d => key(d.target.data));
+  lk.exit().remove();
+  lk.enter().append("path").attr("class", "br").attr("fill", "none").attr("stroke-linecap", "round")
+    .merge(lk).attr("d", d3.linkVertical().x(d => d.x).y(d => d.y))
+    .attr("stroke", d => d.target.depth === 1 ? "#8a6a3a" : d.target.data.type === "leaf" ? "#3d6b4a" : colOf(d.target.data) + "aa")
+    .attr("stroke-width", d => [0, 13, 6, 1.6][d.target.depth] || 1.6);
+  // trunk
+  d3.select("#links").selectAll("path.trunk").data([1]).join("path").attr("class", "trunk")
+    .attr("d", "M-16,90 C-10,40 -8,10 0,0 C8,10 10,40 16,90 Z").attr("fill", "#8a6a3a");
+  // nodes
+  const nd = d3.select("#nodes").selectAll("g.node").data(nodes, d => key(d.data));
+  nd.exit().remove();
+  const en = nd.enter().append("g").attr("class", "node").on("click", (e, d) => { e.stopPropagation(); clickNode(d); });
+  en.each(function (d) { drawNode(d3.select(this), d); });
+  en.merge(nd).attr("transform", d => `translate(${d.x},${d.y})`).each(function (d) { d3.select(this).select(".cnt").text(cnt(d)); });
+  drawRels(nodes);
+  applyFocus();
+  if (fit) fitAll(.6, fit !== "instant");
+}
+const key = d => d.type + ":" + (d.id ?? d.t?.n ?? d.name);
+const colOf = d => d.type === "topic" ? LINK_COL[d.t.link] || "#ccc" : d.type === "link" ? LINK_COL[d.name] || "#ccc" : d.type === "leaf" ? REG_COL[d.it[3]] || "#7BD389" : "#9aa";
+const cnt = d => { const k = d.data._children; return k && !d.data.children ? "+" + k.length : ""; };
+function drawNode(g, d) {
+  const t = d.data.type;
+  g.append("title").text(d.data.name);
+  if (t === "root") {
+    g.append("circle").attr("r", 20).attr("fill", "#E9BD6B");
+    g.append("text").attr("class", "lbl big").attr("y", 118).attr("text-anchor", "middle").text("ALShift");
+  } else if (t === "leaf") {
+    const rot = ((+d.data.id * 37) % 70) - 35;
+    g.append("path").attr("d", "M0,0 C-7,-6 -7,-16 0,-24 C7,-16 7,-6 0,0 Z").attr("transform", `rotate(${rot})`)
+      .attr("fill", colOf(d.data)).attr("stroke", "#04081488");
+  } else {
+    const r = t === "topic" ? 6 + (d.data.t.score || 5) : t === "link" || t === "rest" ? 12 : 7;
+    g.append("circle").attr("r", r).attr("fill", colOf(d.data)).attr("stroke", "#040814").attr("stroke-width", 2);
+    g.append("text").attr("class", "cnt lbl").attr("y", 4).attr("x", r + 4).attr("font-size", 11);
+    const words = d.data.name.split(" "), lines = [""];
+    for (const w of words) { if ((lines.at(-1) + " " + w).length > 21 && lines.length < 3) lines.push(w); else lines[lines.length - 1] += (lines.at(-1) ? " " : "") + w; }
+    if (lines.length === 3 && d.data.name.length > lines.join(" ").length) lines[2] += "…";
+    const tx = g.append("text").attr("class", "lbl" + (t === "topic" ? "" : " big")).attr("text-anchor", "middle")
+      .attr("y", -r - 8 - (lines.length - 1) * 15);
+    lines.forEach((l, i) => tx.append("tspan").attr("x", 0).attr("dy", i ? 15 : 0).text(l));
+  }
+}
+function drawRels(nodes) {
+  const pos = {};
+  for (const n of nodes) if (n.data.type === "topic") pos[n.data.t.n] = n;
+  const pairs = [];
+  for (const t of DATA.topics || []) for (const o of t.links || []) if (t.n < o || !(byTopic[o]?.t.links || []).includes(t.n)) {
+    if (pos[t.n] && pos[o]) pairs.push([pos[t.n], pos[o], t.n, o]);
+  }
+  d3.select("#rels").selectAll("path").data(pairs, p => p[2] + "-" + p[3]).join("path")
+    .attr("d", ([a, b]) => `M${a.x},${a.y} Q${(a.x + b.x) / 2},${Math.min(a.y, b.y) - 90 - Math.abs(a.x - b.x) * .12} ${b.x},${b.y}`)
+    .attr("fill", "none").attr("stroke", "#4FD1E8").attr("stroke-width", 1.6).attr("stroke-dasharray", "5 6").attr("opacity", .45)
+    .attr("class", p => "rel r" + p[2] + " r" + p[3]);
+}
+function fitAll(minScale = .6, animate = true) {
+  const b = d3.select("#z").node().getBBox();
+  const side = $("panel").classList.contains("open") && innerWidth > 700 ? 440 : 0;
+  const W = innerWidth - side, H = innerHeight - 110;
+  const s = Math.max(minScale, Math.min(1.6, .94 / Math.max(b.width / W, b.height / H)));
+  // якщо дерево ширше за екран — показуємо центр крони, решту можна потягнути мишкою
+  const tf = d3.zoomIdentity.translate(W / 2 - s * (b.x + b.width / 2), 90 + H - s * (b.y + b.height) - 40).scale(s);
+  if (animate) svg.transition().duration(500).call(zoom.transform, tf); else svg.call(zoom.transform, tf);
+}
+
+// ---------- interaction ----------
+function toggle(d) { const x = d.data; if (x.children) { x._children = x.children; x.children = null; } else if (x._children) { x.children = x._children; x._children = null; } }
+function clickNode(d) {
+  const t = d.data.type;
+  if (t === "topic" || t === "rest" || t === "group" || t === "link") { if (t !== "link") toggle(d); render(false); }
+  show(d.data);
+  if (t !== "root") centerOn(key(d.data));
+}
+function show(x) {
+  const P = $("pc"); let h = "";
+  if (x.type === "topic") {
+    const t = x.t, items = DATA.items;
+    h += `<div class="meta"><span class="tag" style="border-color:${LINK_COL[t.link]}">${esc(t.link)}</span><span class="tag">${esc(t.region)}</span><span class="tag">формат: ${esc(t.format)}</span></div>
+      <h2>${esc(t.title)}</h2><small>Сила теми ${esc(t.score)}/10 · згадок ${t.ids.length}</small>
+      <div class="score"><span style="width:${(t.score || 0) * 10}%"></span></div>
+      <p>${esc(t.summary)}</p><h3>Що далі в ланцюжку</h3><p class="cons">➜ ${esc(t.consequence)}</p>`;
+    if (t.entities?.length) h += `<h3>Хто учасники (клік — показати всі зв'язки)</h3><div class="meta">${t.entities.map(e => `<span class="tag ent${focus.entity === e ? " on" : ""}" data-e="${esc(e)}">${esc(e)}</span>`).join("")}</div>`;
+    const rel = [...new Set([...(t.links || []), ...(DATA.topics || []).filter(o => (o.links || []).includes(t.n)).map(o => o.n)])].map(n => byTopic[n]).filter(Boolean);
+    if (rel.length) h += `<h3>Пов'язані теми</h3>${rel.map(r => `<p>· <span class="rel" data-t="${r.t.n}">${esc(r.t.title)}</span></p>`).join("")}`;
+    h += `<h3>Новини (листочки)</h3><ul class="news">${t.ids.map(id => items[id]).filter(Boolean).map((it, i) => newsLi(t.ids[i], it)).join("")}</ul>`;
+    highlightRels(t.n);
+  } else if (x.type === "leaf") {
+    const it = x.it;
+    h += `<div class="meta"><span class="tag" style="border-color:${REG_COL[it[3]] || "#7BD389"}">${esc(it[3])}</span><span class="tag">${esc(it[4])}</span><span class="tag">стрічка ${esc(it[6])}</span></div>
+      <h2>${esc(it[0])}</h2><p><small>${esc(it[2] || "видання невідоме")} · ${esc(it[5])}</small></p>
+      <p><a href="${esc(it[1])}" target="_blank" rel="noopener">Відкрити першоджерело ↗</a></p>`;
+    if (x.topic) h += `<h3>Входить у тему</h3><p><span class="rel" data-t="${x.topic.n}">${esc(x.topic.title)}</span></p><p class="cons">➜ ${esc(x.topic.consequence)}</p>`;
+    else h += `<p><small>Ця новина ще не увійшла в жодну тему дня — вона в «Решті новин».</small></p>`;
+    const words = it[0].split(/\W+/u).filter(w => w.length > 4 && /^\p{Lu}/u.test(w)).slice(0, 4);
+    if (words.length) h += `<h3>Шукати схожі</h3><div class="meta">${words.map(w => `<span class="tag ent" data-q="${esc(w)}">${esc(w)}</span>`).join("")}</div>`;
+  } else if (x.type === "link") {
+    h += `<h2>Ланка «${esc(x.name)}»</h2><p>Тем у ланці: ${x.children.length}. Натисніть тему, щоб розгорнути її новини.</p>
+      ${x.children.map(c => `<p>· <span class="rel" data-t="${c.t.n}">${esc(c.t.title)}</span> <small>(${c.t.score}/10)</small></p>`).join("")}`;
+  } else if (x.type === "root") {
+    h += overview();
+  } else {
+    const ls = x.children || x._children || [];
+    h += `<h2>${esc(x.name)}</h2><p>${x.type === "group" ? "Новини регіону, що не увійшли в теми дня: " + ls.length : "Новини поза темами дня, згруповані за регіонами."}</p>`;
+    if (x.type === "group") h += `<ul class="news">${ls.slice(0, 200).map(l => newsLi(l.id, l.it)).join("")}</ul>`;
+  }
+  P.innerHTML = h; $("panel").classList.add("open");
+}
+function newsLi(id, it) { return `<li data-n="${esc(id)}"><div class="t">${esc(it[0])}</div><small>${esc(it[2])} · ${esc(it[3])} · ${esc(it[5])}</small></li>`; }
+function overview() {
+  const ent = {};
+  for (const t of DATA.topics || []) for (const e of t.entities || []) (ent[e] ||= []).push(t.n);
+  const top = Object.entries(ent).sort((a, b) => b[1].length - a[1].length).slice(0, 40);
+  return `<h2>Хто з ким пов'язаний сьогодні</h2>${DATA.summary ? `<p>${esc(DATA.summary)}</p>` : ""}
+    <h3>Учасники (число — у скількох темах)</h3><div class="meta">${top.map(([e, l]) => `<span class="tag ent${focus.entity === e ? " on" : ""}" data-e="${esc(e)}">${esc(e)} · ${l.length}</span>`).join("")}</div>
+    <h3>Регіони</h3><p>${Object.entries(DATA.perRegion || {}).map(([r, c]) => esc(r) + " " + c).join(" · ")}</p>`;
+}
+$("pc").addEventListener("click", e => {
+  const el = e.target.closest("[data-e],[data-t],[data-n],[data-q]"); if (!el) return;
+  if (el.dataset.e) { focus.entity = focus.entity === el.dataset.e ? null : el.dataset.e; applyFocus(); el.classList.toggle("on"); return; }
+  if (el.dataset.q) { $("q").value = el.dataset.q; focus.query = el.dataset.q.toLowerCase(); applyFocus(); return; }
+  if (el.dataset.t) { const n = byTopic[el.dataset.t]; if (n) { if (!n.children) { n.children = n._children; n._children = null; render(false); } show(n); centerOn("topic:" + n.t.n); } return; }
+  if (el.dataset.n) { const it = DATA.items[el.dataset.n]; if (it) show(leaf(el.dataset.n, it, (DATA.topics || []).find(t => t.ids.includes(+el.dataset.n)) || null)); }
+});
+function centerOn(k) {
+  const n = d3.select("#nodes").selectAll("g.node").filter(d => key(d.data) === k).datum(); if (!n) return;
+  const s = d3.zoomTransform(svg.node()).k; svg.transition().duration(450).call(zoom.transform, d3.zoomIdentity.translate(innerWidth / 2 - n.x * s, innerHeight / 2 - n.y * s).scale(s));
+}
+function highlightRels(n) { d3.select("#rels").selectAll("path").attr("opacity", function () { return this.classList.contains("r" + n) ? .95 : .2; }); }
+function applyFocus() {
+  const q = focus.query, e = focus.entity, r = focus.region, any = q || e || r;
+  const match = d => {
+    const x = d.data;
+    if (x.type === "root" || x.type === "link" || x.type === "rest" || x.type === "group") return !any || null;
+    const text = (x.type === "topic" ? x.t.title + " " + x.t.summary + " " + (x.t.entities || []).join(" ") : x.it[0]).toLowerCase();
+    const reg = x.type === "topic" ? x.t.region : x.it[3];
+    return (!q || text.includes(q)) && (!e || text.includes(e.toLowerCase()) || (x.type === "topic" && (x.t.entities || []).includes(e))) && (!r || reg === r);
+  };
+  d3.select("#nodes").selectAll("g.node").classed("dim", d => any && match(d) === false).classed("hot", d => any && match(d) === true);
+  d3.select("#links").selectAll("path.br").classed("dim", !!any);
+  if (!any) d3.select("#rels").selectAll("path").attr("opacity", .45);
+}
+function legend() {
+  $("legend").innerHTML = Object.entries(REG_COL).map(([r, c]) => `<span class="chip" data-r="${esc(r)}"><i style="background:${c}"></i>${esc(r)}</span>`).join("");
+}
+$("legend").addEventListener("click", e => { const c = e.target.closest(".chip"); if (!c) return;
+  focus.region = focus.region === c.dataset.r ? null : c.dataset.r;
+  document.querySelectorAll(".chip").forEach(x => x.classList.toggle("on", x.dataset.r === focus.region)); applyFocus(); });
+let qt; $("q").addEventListener("input", e => { clearTimeout(qt); qt = setTimeout(() => {
+  focus.query = e.target.value.trim().toLowerCase();
+  if (focus.query) { // розгорнути гілки, де є збіги
+    const open = x => { const kids = x.children || x._children || []; let hit = false;
+      for (const k of kids) hit = (k.type === "leaf" ? k.name.toLowerCase().includes(focus.query) : open(k)) || hit;
+      if (hit && x._children) { x.children = x._children; x._children = null; } return hit || (x.type === "topic" && x.name.toLowerCase().includes(focus.query)); };
+    open(ROOT); render(false);
+  } else applyFocus(); }, 250); });
+$("close").onclick = () => { $("panel").classList.remove("open"); applyFocus(); };
+svg.on("click", () => { focus.entity = null; applyFocus(); });
+$("fit").onclick = fitAll;
+$("all").onclick = () => { const walk = x => { if (x._children) { x.children = x._children; x._children = null; } (x.children || []).forEach(walk); };
+  (ROOT.children || []).filter(c => c.type !== "rest").forEach(walk); render(true); };
+$("none").onclick = () => { const walk = x => { (x.children || x._children || []).forEach(walk); if (x.type !== "root" && x.type !== "link" && x.children) { x._children = x.children; x.children = null; } };
+  walk(ROOT); render(true); };
+$("snap").onchange = e => load(e.target.value);
+addEventListener("keydown", e => { if (e.key === "Escape") $("close").click(); });
+d3.select("#nodes").on("dblclick", null);
+// клік по корню — огляд зв'язків
+load("latest");
+$("who").onclick = () => { show(ROOT); };
+listSnapshots();
+}
+</script>
+</body>
+</html>
