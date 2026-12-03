@@ -54,9 +54,22 @@ ul.news li:hover .t{color:var(--gold2)}
 ul.news small{color:var(--mute)}
 a{color:var(--cyan)}
 .rel{cursor:pointer;color:var(--ink);text-decoration:underline dotted var(--cyan)}
-.money{border-left:3px solid var(--gold);padding:8px 10px;background:#2a2112;border-radius:0 8px 8px 0}
-.money b{color:var(--gold2)}
-ol.plan{margin:0;padding-left:20px}ol.plan li{margin:0 0 8px}
+/* --- нові блоки: виділення заливкою --- */
+h3.hl{display:inline-block;font-size:12.5px;font-weight:800;letter-spacing:.3px;color:#0A1426;padding:4px 11px;border-radius:99px;margin:18px 0 8px}
+h3.hl.gold{background:linear-gradient(90deg,#F7D58F,#E9BD6B)}
+h3.hl.green{background:linear-gradient(90deg,#A8F0B8,#6FCF86)}
+h3.hl.cyan{background:linear-gradient(90deg,#9BEFFF,#4FD1E8)}
+.money{position:relative;margin:0 0 8px;padding:11px 13px;border-radius:12px;color:#FFF4DA;line-height:1.5;
+  background:linear-gradient(135deg,#3B2A0C 0%,#2A1E0B 100%);border:1px solid #E9BD6B66;box-shadow:inset 4px 0 0 #E9BD6B}
+.money b{color:#FFD98A}
+.money mark,.mk mark,.whyc mark{background:none;color:inherit}
+ol.plan{list-style:none;margin:0 0 6px;padding:0;counter-reset:p}
+ol.plan li{counter-increment:p;position:relative;margin:0 0 8px;padding:10px 12px 10px 44px;border-radius:12px;line-height:1.5;color:#FFF4DA;
+  background:linear-gradient(135deg,#3B2A0C,#2A1E0B);border:1px solid #E9BD6B66}
+ol.plan li::before{content:counter(p);position:absolute;left:11px;top:9px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;
+  font-weight:800;font-size:13px;color:#0A1426;background:linear-gradient(135deg,#F7D58F,#E9BD6B)}
+.whyc{margin:0 0 8px;padding:11px 13px;border-radius:12px;line-height:1.5;color:#E8FBFF;
+  background:linear-gradient(135deg,#0E3445,#0B2433);border:1px solid #4FD1E866;box-shadow:inset 4px 0 0 #4FD1E8}
 .why{display:block;color:var(--mute);font-size:13px;margin:2px 0 6px 12px}
 .pair{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;margin:6px 0 4px}
 .pair .box{padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#0f1b31;font-size:13.5px;cursor:pointer}
@@ -65,9 +78,14 @@ ol.plan{margin:0;padding-left:20px}ol.plan li{margin:0 0 8px}
 #rels path.hit{stroke:transparent;stroke-width:16px;fill:none;cursor:pointer;pointer-events:stroke}
 #rels path.vis{pointer-events:none;transition:opacity .2s,stroke-width .2s}
 #rels path.vis.sel{stroke:#7FE7FF;stroke-dasharray:none;filter:drop-shadow(0 0 6px #4FD1E8)}
-#money{border-color:var(--gold);color:var(--gold2)}
-.mk{border-left:3px solid #7BD389;padding:6px 10px;background:#11261c;border-radius:0 8px 8px 0;margin:0 0 6px}
-.mk .k{font-size:11.5px;color:var(--mute);margin-left:6px}
+#money{background:linear-gradient(90deg,#F7D58F,#E9BD6B);color:#0A1426;border-color:#E9BD6B;font-weight:800}
+#mkts{background:linear-gradient(90deg,#A8F0B8,#6FCF86);color:#0A1426;border-color:#6FCF86;font-weight:800}
+#money:hover,#mkts:hover{filter:brightness(1.08);border-color:#fff}
+.mk{margin:0 0 8px;padding:10px 13px;border-radius:12px;line-height:1.5;color:#E9FFF0;
+  background:linear-gradient(135deg,#123A28,#0D261C);border:1px solid #7BD38966;box-shadow:inset 4px 0 0 #7BD389}
+.mk b{color:#B9F7C6}
+.mk .k{display:inline-block;font-size:11px;font-weight:700;color:#0A1426;background:#7BD389;border-radius:99px;padding:1px 8px;margin-left:8px;vertical-align:1px}
+.mk .rel{text-decoration-color:#7BD389}
 .note{color:var(--mute);font-size:12.5px}
 .hint{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);font-size:13px;color:var(--mute);z-index:3;text-align:center}
 #msg{position:fixed;inset:0;display:grid;place-items:center;color:var(--mute);font-size:16px;z-index:2;pointer-events:none}
@@ -257,12 +275,12 @@ function showRel(a, b) {
   const common = (ta.entities || []).filter(e => (tb.entities || []).some(x => x.toLowerCase() === e.toLowerCase()));
   let h = `<div class="meta"><span class="tag" style="border-color:#4FD1E8">зв'язок тем</span></div><h2>Чим пов'язані ці новини</h2>
     <div class="pair"><div class="box" data-t="${a}">${esc(ta.title)}</div><span class="arrow">⇄</span><div class="box" data-t="${b}">${esc(tb.title)}</div></div>`;
-  h += why.length ? `<h3>Зв'язок</h3>${why.map(w => `<p class="cons">${esc(w)}</p>`).join("")}`
-    : `<h3>Зв'язок</h3><p><small>Пояснення з'явиться з наступного збору. Зараз видно лише спільних учасників і наслідки.</small></p>`;
+  h += why.length ? `<h3 class="hl cyan">🔗 Чим пов'язані</h3>${why.map(w => `<p class="whyc">${esc(w)}</p>`).join("")}`
+    : `<h3 class="hl cyan">🔗 Чим пов'язані</h3><p><small>Пояснення з'явиться з наступного збору. Зараз видно лише спільних учасників і наслідки.</small></p>`;
   if (common.length) h += `<h3>Спільні учасники</h3><div class="meta">${common.map(e => `<span class="tag ent" data-e="${esc(e)}">${esc(e)}</span>`).join("")}</div>`;
   h += `<h3>Ланцюжок</h3><p class="cons">➜ ${esc(ta.consequence)}</p><p class="cons">➜ ${esc(tb.consequence)}</p>`;
   const m = [ta, tb].filter(t => t.money);
-  if (m.length) h += `<h3>💰 Як заробити на цьому зв'язку</h3>${m.map(t => `<p class="money"><b>${esc(t.title)}:</b> ${esc(t.money)}</p>`).join("")}`;
+  if (m.length) h += `<h3 class="hl gold">💰 Як заробити на цьому зв'язку</h3>${m.map(t => `<p class="money"><b>${esc(t.title)}:</b> ${esc(t.money)}</p>`).join("")}`;
   $("pc").innerHTML = h; $("panel").classList.add("open");
   // показати обидві теми й лінію між ними поруч із панеллю
   const ns = d3.select("#nodes").selectAll("g.node").filter(d => d.data.type === "topic" && (d.data.t.n === a || d.data.t.n === b)).data();
@@ -302,9 +320,9 @@ function show(x) {
       <h2>${esc(t.title)}</h2><small>Сила теми ${esc(t.score)}/10 · згадок ${t.ids.length}</small>
       <div class="score"><span style="width:${(t.score || 0) * 10}%"></span></div>
       <p>${esc(t.summary)}</p><h3>Що далі в ланцюжку</h3><p class="cons">➜ ${esc(t.consequence)}</p>`;
-    if (t.take || t.money) h += `<h3>💰 Що з цього взяти й як заробити</h3>` +
+    if (t.take || t.money) h += `<h3 class="hl gold">💰 Що з цього взяти й як заробити</h3>` +
       (t.take ? `<p class="money"><b>Беремо:</b> ${esc(t.take)}</p>` : "") + (t.money ? `<p class="money"><b>Заробіток:</b> ${esc(t.money)}</p>` : "");
-    if (t.markets?.length) h += `<h3>📈 Що зачіпає ринки (довідка з новин)</h3>${t.markets.map(mkLine).join("")}`;
+    if (t.markets?.length) h += `<h3 class="hl green">📈 Що зачіпає ринки · довідка з новин</h3>${t.markets.map(mkLine).join("")}`;
     if (t.entities?.length) h += `<h3>Хто учасники (клік — показати всі зв'язки)</h3><div class="meta">${t.entities.map(e => `<span class="tag ent${focus.entity === e ? " on" : ""}" data-e="${esc(e)}">${esc(e)}</span>`).join("")}</div>`;
     const rel = [...new Set([...(t.links || []), ...(DATA.topics || []).filter(o => (o.links || []).includes(t.n)).map(o => o.n)])].map(n => byTopic[n]).filter(Boolean);
     if (rel.length) h += `<h3>Пов'язані теми (клік по ⇄ — сам зв'язок)</h3>${rel.map(r => { const w = relWhy(t.n, r.t.n)[0];
@@ -343,10 +361,10 @@ function overview() {
 }
 function moneyBlock() {
   const plan = DATA.money || [], tops = (DATA.topics || []).filter(t => t.money);
-  if (!plan.length && !tops.length) return `<h3>💰 Висновок: як заробити</h3><p><small>З'явиться після наступного збору.</small></p>`;
-  let h = `<h3>💰 Висновок: як це перетворити на гроші</h3>`;
+  if (!plan.length && !tops.length) return `<h3 class="hl gold">💰 Висновок: як заробити</h3><p><small>З'явиться після наступного збору.</small></p>`;
+  let h = `<h3 class="hl gold">💰 Висновок: як це перетворити на гроші</h3>`;
   if (plan.length) h += `<ol class="plan">${plan.map(p => `<li>${esc(p)}</li>`).join("")}</ol>`;
-  if (tops.length) h += `<h3>Можливості по темах</h3>${tops.slice().sort((a, b) => b.score - a.score).slice(0, 8)
+  if (tops.length) h += `<h3 class="hl gold">Можливості по темах</h3>${tops.slice().sort((a, b) => b.score - a.score).slice(0, 8)
     .map(t => `<p class="money"><span class="rel" data-t="${t.n}"><b>${esc(t.title)}</b></span><br>${esc(t.money)}</p>`).join("")}`;
   return h + `<p><small>Це ідеї для бізнесу й контенту, не інвестиційні поради. Факти перевіряйте в першоджерелі.</small></p>`;
 }
@@ -361,7 +379,7 @@ function showMarkets() {
   if (!list.length) h += `<p><small>З'явиться після наступного збору.</small></p>`;
   const kinds = [...new Set(list.map(([, v]) => v.kind))];
   for (const k of kinds) {
-    h += `<h3>${esc(k)}</h3>`;
+    h += `<h3 class="hl green">${esc(k)}</h3>`;
     for (const [name, v] of list.filter(([, v]) => v.kind === k))
       h += `<div class="mk"><b class="rel" data-q="${esc(name)}">${esc(name)}</b><span class="k">тем: ${v.rows.length}</span>` +
         v.rows.map(r => `<div style="margin-top:4px">${esc(r.fact)} <span class="rel" data-t="${r.t.n}" style="font-size:12px">→ ${esc(r.t.title.slice(0, 50))}${r.t.title.length > 50 ? "…" : ""}</span></div>`).join("") + `</div>`;
@@ -369,7 +387,7 @@ function showMarkets() {
   $("pc").innerHTML = h; $("panel").classList.add("open");
 }
 $("mkts").onclick = showMarkets;
-function showMoney() { clearRel(); $("pc").innerHTML = `<h2>Висновок дня</h2>${DATA.summary ? `<p>${esc(DATA.summary)}</p>` : ""}${moneyBlock()}`; $("panel").classList.add("open"); }
+function showMoney() { clearRel(); $("pc").innerHTML = `<h2>Висновок дня</h2>${moneyBlock()}${DATA.summary ? `<h3>Підсумок дня</h3><p>${esc(DATA.summary)}</p>` : ""}`; $("panel").classList.add("open"); }
 $("money").onclick = showMoney;
 $("pc").addEventListener("click", e => {
   const r = e.target.closest("[data-ra]"); if (r) { showRel(+r.dataset.ra, +r.dataset.rb); return; }
