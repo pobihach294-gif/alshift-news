@@ -66,6 +66,9 @@ ol.plan{margin:0;padding-left:20px}ol.plan li{margin:0 0 8px}
 #rels path.vis{pointer-events:none;transition:opacity .2s,stroke-width .2s}
 #rels path.vis.sel{stroke:#7FE7FF;stroke-dasharray:none;filter:drop-shadow(0 0 6px #4FD1E8)}
 #money{border-color:var(--gold);color:var(--gold2)}
+.mk{border-left:3px solid #7BD389;padding:6px 10px;background:#11261c;border-radius:0 8px 8px 0;margin:0 0 6px}
+.mk .k{font-size:11.5px;color:var(--mute);margin-left:6px}
+.note{color:var(--mute);font-size:12.5px}
 .hint{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);font-size:13px;color:var(--mute);z-index:3;text-align:center}
 #msg{position:fixed;inset:0;display:grid;place-items:center;color:var(--mute);font-size:16px;z-index:2;pointer-events:none}
 @media(max-width:700px){aside{top:auto;height:62vh;transform:translateY(110%)}aside.open{transform:none}.legend{display:none}h1{font-size:17px}}
@@ -80,6 +83,7 @@ ol.plan{margin:0;padding-left:20px}ol.plan li{margin:0 0 8px}
   <input id="q" type="search" placeholder="Пошук: Nvidia, Китай, ставки…" aria-label="Пошук">
   <select id="snap" aria-label="Знімок"><option value="latest">Останній знімок</option></select>
   <button id="money">💰 Висновок</button>
+  <button id="mkts">📈 Ринки</button>
   <button id="who">Хто з ким</button>
   <button id="fit">Вмістити</button>
   <button id="all">Розгорнути все</button>
@@ -300,6 +304,7 @@ function show(x) {
       <p>${esc(t.summary)}</p><h3>Що далі в ланцюжку</h3><p class="cons">➜ ${esc(t.consequence)}</p>`;
     if (t.take || t.money) h += `<h3>💰 Що з цього взяти й як заробити</h3>` +
       (t.take ? `<p class="money"><b>Беремо:</b> ${esc(t.take)}</p>` : "") + (t.money ? `<p class="money"><b>Заробіток:</b> ${esc(t.money)}</p>` : "");
+    if (t.markets?.length) h += `<h3>📈 Що зачіпає ринки (довідка з новин)</h3>${t.markets.map(mkLine).join("")}`;
     if (t.entities?.length) h += `<h3>Хто учасники (клік — показати всі зв'язки)</h3><div class="meta">${t.entities.map(e => `<span class="tag ent${focus.entity === e ? " on" : ""}" data-e="${esc(e)}">${esc(e)}</span>`).join("")}</div>`;
     const rel = [...new Set([...(t.links || []), ...(DATA.topics || []).filter(o => (o.links || []).includes(t.n)).map(o => o.n)])].map(n => byTopic[n]).filter(Boolean);
     if (rel.length) h += `<h3>Пов'язані теми (клік по ⇄ — сам зв'язок)</h3>${rel.map(r => { const w = relWhy(t.n, r.t.n)[0];
@@ -345,6 +350,25 @@ function moneyBlock() {
     .map(t => `<p class="money"><span class="rel" data-t="${t.n}"><b>${esc(t.title)}</b></span><br>${esc(t.money)}</p>`).join("")}`;
   return h + `<p><small>Це ідеї для бізнесу й контенту, не інвестиційні поради. Факти перевіряйте в першоджерелі.</small></p>`;
 }
+const MK_NOTE = `<p class="note">Це перелік того, що згадано в заголовках, а не прогноз і не порада купувати, продавати чи тримати. Факти перевіряйте в першоджерелі.</p>`;
+function mkLine(m) { return `<p class="mk"><b class="rel" data-q="${esc(m.name)}">${esc(m.name)}</b><span class="k">${esc(m.kind)}</span><br>${esc(m.fact)}</p>`; }
+function showMarkets() {
+  clearRel();
+  const by = {};
+  for (const t of DATA.topics || []) for (const m of t.markets || []) (by[m.name] ||= { kind: m.kind, rows: [] }).rows.push({ t, fact: m.fact });
+  const list = Object.entries(by).sort((a, b) => b[1].rows.length - a[1].rows.length);
+  let h = `<h2>📈 Що зачіпає ринки</h2>${MK_NOTE}`;
+  if (!list.length) h += `<p><small>З'явиться після наступного збору.</small></p>`;
+  const kinds = [...new Set(list.map(([, v]) => v.kind))];
+  for (const k of kinds) {
+    h += `<h3>${esc(k)}</h3>`;
+    for (const [name, v] of list.filter(([, v]) => v.kind === k))
+      h += `<div class="mk"><b class="rel" data-q="${esc(name)}">${esc(name)}</b><span class="k">тем: ${v.rows.length}</span>` +
+        v.rows.map(r => `<div style="margin-top:4px">${esc(r.fact)} <span class="rel" data-t="${r.t.n}" style="font-size:12px">→ ${esc(r.t.title.slice(0, 50))}${r.t.title.length > 50 ? "…" : ""}</span></div>`).join("") + `</div>`;
+  }
+  $("pc").innerHTML = h; $("panel").classList.add("open");
+}
+$("mkts").onclick = showMarkets;
 function showMoney() { clearRel(); $("pc").innerHTML = `<h2>Висновок дня</h2>${DATA.summary ? `<p>${esc(DATA.summary)}</p>` : ""}${moneyBlock()}`; $("panel").classList.add("open"); }
 $("money").onclick = showMoney;
 $("pc").addEventListener("click", e => {

@@ -118,6 +118,9 @@ INSTRUCTIONS = (
     "кому це продати й чому зараз. Без порад купувати чи продавати акції, криптовалюту чи інші фінансові інструменти, без обіцянок прибутку. "
     "10) money_plan_uk: 3–5 пунктів — висновок дня: які 3–5 кроків на найближчий тиждень найреальніше дадуть гроші з цих сюжетів "
     "(контент ALShift, послуги, продукти, клієнти), кожен пункт — коротко й конкретно. "
+    "11) markets: 0–5 ринкових об'єктів, яких сюжет прямо стосується — name (компанія, галузь, валюта, сировина чи індекс, коротко), "
+    "kind (одне з: компанія, галузь, валюта, сировина, індекс, криптовалюта), fact_uk — що саме про це сказано в заголовках (цифри лише з заголовків). "
+    "Це довідка з фактів: жодних прогнозів цін, оцінок «зросте/впаде» чи порад купувати, продавати або тримати. "
     "Пиши українською, «АІ», а не «ШІ». Не вигадуй фактів і цифр, яких немає в заголовках. ids — усі id заголовків сюжету.")
 
 SCHEMA = {"type": "object", "additionalProperties": False, "required": ["day_summary_uk", "money_plan_uk", "topics"], "properties": {
@@ -125,13 +128,16 @@ SCHEMA = {"type": "object", "additionalProperties": False, "required": ["day_sum
     "money_plan_uk": {"type": "array", "items": {"type": "string"}},
     "topics": {"type": "array", "items": {"type": "object", "additionalProperties": False,
         "required": ["title_uk", "link", "region", "score", "format", "summary_uk", "consequence_uk", "take_uk", "money_uk",
-                     "entities", "links_to", "ids"],
+                     "entities", "markets", "links_to", "ids"],
         "properties": {
             "title_uk": {"type": "string"}, "link": {"type": "string", "enum": LINKS}, "region": {"type": "string"},
             "score": {"type": "integer"}, "format": {"type": "string", "enum": ["комікс", "карусель", "пост", "резерв"]},
             "summary_uk": {"type": "string"}, "consequence_uk": {"type": "string"},
             "take_uk": {"type": "string"}, "money_uk": {"type": "string"},
             "entities": {"type": "array", "items": {"type": "string"}},
+            "markets": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["name", "kind", "fact_uk"],
+                        "properties": {"name": {"type": "string"}, "fact_uk": {"type": "string"},
+                                       "kind": {"type": "string", "enum": ["компанія", "галузь", "валюта", "сировина", "індекс", "криптовалюта"]}}}},
             "links_to": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["to", "why_uk"],
                                                     "properties": {"to": {"type": "integer"}, "why_uk": {"type": "string"}}}},
             "ids": {"type": "array", "items": {"type": "integer"}}}}}}}
@@ -188,6 +194,7 @@ def build_tree(run, now, items, raw, n_sources, res):
         topics_out.append({"n": n, "title": t["title_uk"], "link": t["link"], "region": t["region"], "score": t["score"],
                            "format": t["format"], "summary": t["summary_uk"], "consequence": t["consequence_uk"],
                            "take": t.get("take_uk", ""), "money": t.get("money_uk", ""), "entities": t.get("entities", []),
+                           "markets": [{"name": m["name"], "kind": m["kind"], "fact": m["fact_uk"]} for m in t.get("markets", [])],
                            "links": list(r), "why": {str(k): v for k, v in r.items()}, "ids": t["ids"]})
     return {
         "run": run, "date": now.strftime("%Y-%m-%d"), "hour": now.strftime("%H"), "total": len(items), "raw": raw,
@@ -222,7 +229,7 @@ def save(tree, items, now):
                [[stamp, i["key"], i["topic"], i["region"], i["t"], i["pub"], i["url"], i["date"], f"{tree['run']}-{i['id']}"] for i in items])
     if tree["topics"]:
         header = ["Дата", "№", "Тема", "Ланка", "Регіон", "Сила", "Формат", "Суть", "Наслідок", "Учасники", "Згадок", "Посилання",
-                  "Статус", "Ключ", "Що беремо", "Як заробити"]
+                  "Статус", "Ключ", "Що беремо", "Як заробити", "Ринки"]
         path = DATA / "topics.csv"
         if path.exists():  # старий файл без нових колонок — оновлюємо лише рядок заголовка
             text = path.read_text(encoding="utf-8-sig")
@@ -232,7 +239,8 @@ def save(tree, items, now):
         append_csv(path, header,
                    [[tree["date"], t["n"], t["title"], t["link"], t["region"], t["score"], t["format"], t["summary"], t["consequence"],
                      ", ".join(t["entities"]), len(t["ids"]), "\n".join(tree["items"][str(i)][1] for i in t["ids"][:3]), "НОВА",
-                     f"{tree['run']}-T{t['n']}", t.get("take", ""), t.get("money", "")] for t in tree["topics"]])
+                     f"{tree['run']}-T{t['n']}", t.get("take", ""), t.get("money", ""),
+                     "\n".join(f"{m['name']} ({m['kind']}): {m['fact']}" for m in t.get("markets", []))] for t in tree["topics"]])
 
 
 # ---------------- 4. Telegram ----------------
@@ -250,6 +258,13 @@ def digest(tree, failed, ai_err):
             msg += f"\n🧭 {tree['summary']}\n"
         if tree.get("money"):
             msg += "\n💰 Висновок: як це перетворити на гроші\n" + "".join(f"• {m}\n" for m in tree["money"])
+        mk = {}
+        for t in tree["topics"]:
+            for m in t.get("markets", []):
+                mk[m["name"]] = mk.get(m["name"], 0) + 1
+        if mk:
+            msg += "\n📈 Що зачіпає ринки: " + ", ".join(k for k, _ in sorted(mk.items(), key=lambda x: -x[1])[:15]) + \
+                   "\n(довідка з новин, не порада купувати чи продавати)\n"
         msg += "\n🔝 Теми дня:\n"
         for t in tree["topics"]:
             msg += f"\n{t['n']}. [{t['score']}/10] {t['title']}\n   {t['link']} · {t['region']} · {t['format']} · згадок {len(t['ids'])}\n   ➜ {t['consequence']}\n"
