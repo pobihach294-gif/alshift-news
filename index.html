@@ -24,6 +24,7 @@ h1 b{color:var(--gold)}
 input,select,button{font:inherit;font-size:14px;color:var(--ink);background:var(--bg2);border:1px solid var(--line);border-radius:10px;height:38px;padding:0 12px}
 input{width:min(280px,60vw)}
 button{cursor:pointer}button:hover,select:hover{border-color:var(--gold)}
+.datebar{display:inline-flex;gap:6px;align-items:center}.datebar input{width:auto;color-scheme:dark}.datebar button:disabled{opacity:.35;cursor:default}
 :focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 .legend{position:fixed;left:16px;bottom:14px;display:flex;flex-wrap:wrap;gap:6px;z-index:4;max-width:60vw}
 .chip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:4px 10px;border-radius:99px;background:#0B172Ccc;border:1px solid var(--line);cursor:pointer;user-select:none}
@@ -99,7 +100,7 @@ ol.plan li::before{content:counter(p);position:absolute;left:11px;top:9px;width:
   <span class="stat" id="stat">Завантажую…</span>
   <span class="grow"></span>
   <input id="q" type="search" placeholder="Пошук: Nvidia, Китай, ставки…" aria-label="Пошук">
-  <select id="snap" aria-label="Знімок"><option value="latest">Останній знімок</option></select>
+  <span class="datebar"><button id="dprev" title="Попередній день" aria-label="Попередній день">◀</button><input id="dpick" type="date" aria-label="Дата новин"><button id="dnext" title="Наступний день" aria-label="Наступний день">▶</button><select id="snap" aria-label="Збір цього дня"></select><button id="dlast" title="Найсвіжіший збір">Сьогодні</button></span>
   <button id="money">💰 Висновок</button>
   <button id="mkts">📈 Ринки</button>
   <button id="who">Хто з ким</button>
@@ -140,15 +141,41 @@ async function load(which) {
   if (!d) { $("msg").textContent = "Не вдалося завантажити знімок. Перевірте інтернет."; return; }
   DATA = d; selRel = null; build(); $("msg").style.display = "none";
 }
+// ---------- навігація за датами: календар, ◀ ▶, збір дня, посилання #2026-12-03 ----------
+let SNAPS = [], DATES = [], CUR = null;
+const isoOf = id => id.slice(0, 4) + "-" + id.slice(4, 6) + "-" + id.slice(6, 8);
+const runsOf = iso => SNAPS.filter(id => isoOf(id) === iso).sort();
 async function listSnapshots() {
-  let ids = [];
-  try { const r = await fetch("data/snapshots.json?t=" + Date.now(), { cache: "no-store" }); if (r.ok) ids = await r.json(); } catch (e) {}
-  for (const id of ids) {
-    const o = document.createElement("option"); o.value = id;
-    o.textContent = id.slice(6, 8) + "." + id.slice(4, 6) + " · " + id.slice(9) + ":00";
-    $("snap").append(o);
-  }
+  try { const r = await fetch("data/snapshots.json?t=" + Date.now(), { cache: "no-store" }); if (r.ok) SNAPS = await r.json(); } catch (e) {}
+  DATES = [...new Set(SNAPS.map(isoOf))].sort();
+  if (DATES.length) { $("dpick").min = DATES[0]; $("dpick").max = DATES[DATES.length - 1]; }
 }
+function syncDate() {
+  const iso = CUR ? isoOf(CUR) : (DATA && DATA.date) || "";
+  $("dpick").value = iso;
+  const runs = runsOf(iso), sel = $("snap"); sel.innerHTML = "";
+  for (const id of runs) { const h = +id.slice(9), o = document.createElement("option"); o.value = id;
+    o.textContent = (h < 12 ? "Ранковий" : h < 17 ? "Денний" : "Вечірній") + " збір · " + id.slice(9) + ":00"; sel.append(o); }
+  sel.value = CUR || ""; sel.style.display = runs.length > 1 ? "" : "none";
+  const i = DATES.indexOf(iso);
+  $("dprev").disabled = i <= 0; $("dnext").disabled = i < 0 || i >= DATES.length - 1;
+  $("dlast").disabled = CUR === SNAPS[0];
+}
+async function openRun(id) {
+  if (!id) return;
+  CUR = id; await load(id === SNAPS[0] ? "latest" : id);
+  if (DATA && DATA.run) CUR = DATA.run;
+  history.replaceState(null, "", "#" + isoOf(CUR) + (runsOf(isoOf(CUR)).length > 1 ? "/" + CUR.slice(9) : ""));
+  syncDate();
+  if (DATA && !(DATA.topics || []).length) $("stat").textContent += " · у цьому зборі теми не зібрано";
+}
+function openDate(iso) {
+  let runs = runsOf(iso);
+  if (!runs.length) { const before = DATES.filter(d => d <= iso).pop() || DATES[0]; if (!before) return;
+    $("stat").textContent = "За " + iso.split("-").reverse().join(".") + " новин немає — показую " + before.split("-").reverse().join("."); runs = runsOf(before); }
+  openRun(runs[runs.length - 1]);
+}
+function stepDate(k) { const i = DATES.indexOf(isoOf(CUR || SNAPS[0])); const d = DATES[i + k]; if (d) openDate(d); }
 
 // ---------- hierarchy ----------
 function build() {
@@ -447,13 +474,21 @@ $("all").onclick = () => { const walk = x => { if (x._children) { x.children = x
   (ROOT.children || []).filter(c => c.type !== "rest").forEach(walk); render(true); };
 $("none").onclick = () => { const walk = x => { (x.children || x._children || []).forEach(walk); if (x.type !== "root" && x.type !== "link" && x.children) { x._children = x.children; x.children = null; } };
   walk(ROOT); render(true); };
-$("snap").onchange = e => load(e.target.value);
+$("snap").onchange = e => openRun(e.target.value);
+$("dpick").onchange = e => e.target.value && openDate(e.target.value);
+$("dprev").onclick = () => stepDate(-1);
+$("dnext").onclick = () => stepDate(1);
+$("dlast").onclick = () => openRun(SNAPS[0]);
 addEventListener("keydown", e => { if (e.key === "Escape") $("close").click(); });
 d3.select("#nodes").on("dblclick", null);
 // клік по корню — огляд зв'язків
-load("latest");
 $("who").onclick = () => { show(ROOT); };
-listSnapshots();
+listSnapshots().then(() => {
+  const h = decodeURIComponent(location.hash.slice(1)), m = h.match(/^(\d{4}-\d{2}-\d{2})(?:\/(\d{2}))?$/);
+  if (m) { const runs = runsOf(m[1]), pick = m[2] && runs.find(id => id.endsWith("-" + m[2])); if (pick) return openRun(pick); if (runs.length || DATES.length) return openDate(m[1]); }
+  if (SNAPS.length) return openRun(SNAPS[0]);
+  return load("latest");
+});
 }
 </script>
 </body>
