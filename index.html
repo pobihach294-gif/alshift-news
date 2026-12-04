@@ -20,7 +20,7 @@ header{position:fixed;inset:0 0 auto 0;display:flex;flex-wrap:wrap;gap:10px 14px
 h1{margin:0;font-size:20px;font-weight:800;letter-spacing:.2px}
 h1 b{color:var(--gold)}
 .stat{color:var(--mute);font-size:13px}
-.grow{flex:1}
+.grow{flex:1}#ctl{display:contents}
 input,select,button{font:inherit;font-size:14px;color:var(--ink);background:var(--bg2);border:1px solid var(--line);border-radius:10px;height:38px;padding:0 12px}
 input{width:min(280px,60vw)}
 button{cursor:pointer}button:hover,select:hover{border-color:var(--gold)}
@@ -90,7 +90,33 @@ ol.plan li::before{content:counter(p);position:absolute;left:11px;top:9px;width:
 .note{color:var(--mute);font-size:12.5px}
 .hint{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);font-size:13px;color:var(--mute);z-index:3;text-align:center}
 #msg{position:fixed;inset:0;display:grid;place-items:center;color:var(--mute);font-size:16px;z-index:2;pointer-events:none}
-@media(max-width:700px){aside{top:auto;height:62vh;transform:translateY(110%)}aside.open{transform:none}.legend{display:none}h1{font-size:17px}}
+/* --- головне за день (список) --- */
+#list{position:fixed;top:64px;left:12px;bottom:12px;width:min(400px,calc(100vw - 24px));overflow:auto;z-index:4;display:none;padding:4px 4px 30px}
+body.listmode #list{display:block}
+.card{background:#0A1426ee;border:1px solid var(--line);border-radius:14px;padding:11px 13px;margin:0 0 8px;cursor:pointer}
+.card:hover{border-color:var(--gold)}
+.card .h{display:flex;gap:8px;align-items:baseline}
+.card .h b{font-size:15px;line-height:1.3;flex:1}
+.card .sub{color:var(--mute);font-size:12.5px;margin-top:3px}
+.card.top{border-color:#E9BD6B88;box-shadow:inset 3px 0 0 var(--gold)}
+.badge{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.3px;padding:1px 7px;border-radius:99px;vertical-align:2px;margin-left:4px;color:#0A1426}
+.badge.new{background:#7FE7FF}.badge.star{background:linear-gradient(90deg,#F7D58F,#E9BD6B)}.badge.reel{background:#FF9FC0}
+.lh{font-size:12px;font-weight:800;color:var(--mute);letter-spacing:.5px;margin:14px 4px 6px;text-transform:uppercase}
+#menu{display:none}
+.tl{border-left:2px solid var(--line);margin:4px 0 8px 6px;padding-left:12px}
+.tl div{position:relative;margin:0 0 8px;cursor:pointer}.tl div::before{content:"";position:absolute;left:-18px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--cyan)}
+.tl div.cur::before{background:var(--gold)}.tl small{color:var(--mute)}
+.reg{margin:0 0 6px;padding:8px 11px;border-radius:10px;background:#0f1b31;border:1px solid var(--line);font-size:13.5px}
+.src{color:var(--mute);font-size:12px;margin-left:4px}.src span{cursor:pointer;text-decoration:underline dotted var(--cyan)}
+@media(max-width:700px){aside{top:auto;height:70vh;transform:translateY(110%)}aside.open{transform:none}.legend{display:none}h1{font-size:17px}
+  header{background:#040814f2;padding:10px 12px;gap:8px}
+  header .stat{order:3;width:100%;font-size:12px}
+  #menu{display:inline-flex;align-items:center;justify-content:center;width:42px;padding:0;margin-left:auto;font-size:18px}
+  #ctl{display:none;order:4;width:100%;flex-wrap:wrap;gap:8px}
+  header.open #ctl{display:flex}
+  #ctl input#q{width:100%}
+  .hint{display:none}
+  #list{top:96px;left:8px;right:8px;width:auto;bottom:0}}
 @media(prefers-reduced-motion:reduce){aside{transition:none}}
 </style>
 </head>
@@ -99,6 +125,8 @@ ol.plan li::before{content:counter(p);position:absolute;left:11px;top:9px;width:
   <h1>Дерево новин <b>ALShift</b></h1>
   <span class="stat" id="stat">Завантажую…</span>
   <span class="grow"></span>
+  <button id="menu" aria-label="Меню" aria-expanded="false">☰</button>
+  <div id="ctl">
   <input id="q" type="search" placeholder="Пошук: Nvidia, Китай, ставки…" aria-label="Пошук">
   <span class="datebar"><button id="dprev" title="Попередній день" aria-label="Попередній день">◀</button><input id="dpick" type="date" aria-label="Дата новин"><button id="dnext" title="Наступний день" aria-label="Наступний день">▶</button><select id="snap" aria-label="Збір цього дня"></select><button id="dlast" title="Найсвіжіший збір">Сьогодні</button></span>
   <button id="money">💰 Висновок</button>
@@ -107,7 +135,10 @@ ol.plan li::before{content:counter(p);position:absolute;left:11px;top:9px;width:
   <button id="fit">Вмістити</button>
   <button id="all">Розгорнути все</button>
   <button id="none">Згорнути</button>
+  <button id="view">🗂 Головне</button>
+  </div>
 </header>
+<div id="list" aria-label="Головне за день"></div>
 <div id="msg">Завантажую дерево…</div>
 <div id="stage"><svg id="svg"><g id="z"><g id="rels"></g><g id="links"></g><g id="nodes"></g></g></svg></div>
 <div class="legend" id="legend"></div>
@@ -129,6 +160,27 @@ const zoom = d3.zoom().scaleExtent([.08, 4]).on("zoom", e => gz.attr("transform"
 svg.call(zoom).on("dblclick.zoom", null);
 
 let DATA = null, ROOT = null, byTopic = {}, focus = { entity: null, query: "", region: null };
+let PREV = null, REELS = [], TOP = new Set(), NEWT = new Set(), NEWI = new Set();
+const CACHE = {};
+const isMob = () => innerWidth <= 700;
+// коротка назва для мапи: з даних або з заголовка до двокрапки
+const shortOf = t => { if (t.short) return t.short; let s = t.title.split(/[:—]/)[0].trim(); const w = s.split(/\s+/); return w.length > 4 ? w.slice(0, 3).join(" ") + "…" : s; };
+const words = t => [t.title, t.short, ...(t.entities || [])].join(" ").toLowerCase();
+// той самий сюжет в іншому зборі: спільний ключ або ≥2 спільних учасники
+function sameStory(a, b) {
+  if (a.key && b.key) return a.key === b.key;
+  const ea = (a.entities || []).map(e => e.toLowerCase()), eb = new Set((b.entities || []).map(e => e.toLowerCase()));
+  const common = ea.filter(e => eb.has(e)).length;
+  return common >= 2 || (common >= 1 && a.link === b.link && a.region === b.region);
+}
+async function getRun(id) {
+  if (CACHE[id]) return CACHE[id];
+  const u = id === SNAPS[0] ? "data/tree-latest.json" : "data/archive/tree-" + id + ".json";
+  try { const r = await fetch(u, { cache: "no-store" }); if (r.ok) return CACHE[id] = await r.json(); } catch (e) {}
+  return null;
+}
+const reelsOf = t => REELS.filter(r => (r.match || []).some(k => words(t).includes(k.toLowerCase())));
+const fmtD = iso => iso.split("-").reverse().slice(0, 2).join(".");
 
 // ---------- data ----------
 async function load(which) {
@@ -139,7 +191,8 @@ async function load(which) {
     try { const r = await fetch(u + "?t=" + Date.now(), { cache: "no-store" }); if (r.ok) { d = await r.json(); break; } } catch (e) {}
   }
   if (!d) { $("msg").textContent = "Не вдалося завантажити знімок. Перевірте інтернет."; return; }
-  DATA = d; selRel = null; build(); $("msg").style.display = "none";
+  DATA = d; selRel = null; CACHE[d.run] = d;
+  await compare(); build(); $("msg").style.display = "none";
 }
 // ---------- навігація за датами: календар, ◀ ▶, збір дня, посилання #2026-12-03 ----------
 let SNAPS = [], DATES = [], CUR = null;
@@ -177,10 +230,42 @@ function openDate(iso) {
 }
 function stepDate(k) { const i = DATES.indexOf(isoOf(CUR || SNAPS[0])); const d = DATES[i + k]; if (d) openDate(d); }
 
+// що нового порівняно з попереднім збором
+async function compare() {
+  const i = SNAPS.indexOf(DATA.run), prevId = i >= 0 ? SNAPS[i + 1] : null;
+  PREV = prevId ? await getRun(prevId) : null;
+  const ts = (DATA.topics || []).slice().sort((a, b) => b.score - a.score || b.ids.length - a.ids.length);
+  TOP = new Set(ts.slice(0, 5).map(t => t.n));
+  NEWT = new Set(); NEWI = new Set();
+  if (!PREV) return;
+  for (const t of DATA.topics || []) if (!(PREV.topics || []).some(o => sameStory(t, o))) NEWT.add(t.n);
+  const urls = new Set(Object.values(PREV.items || {}).map(it => it[0]));
+  for (const [id, it] of Object.entries(DATA.items || {})) if (!urls.has(it[0])) NEWI.add(id);
+}
+// ---------- головне за день: список карток ----------
+function renderList() {
+  const ts = (DATA.topics || []).slice().sort((a, b) => b.score - a.score || b.ids.length - a.ids.length);
+  const card = t => `<div class="card${TOP.has(t.n) ? " top" : ""}" data-t="${t.n}"><div class="h"><b>${esc(shortOf(t))}</b>
+      ${TOP.has(t.n) ? `<span class="badge star">ГОЛОВНЕ</span>` : ""}${NEWT.has(t.n) ? `<span class="badge new">НОВЕ</span>` : ""}${reelsOf(t).length ? `<span class="badge reel">🎬</span>` : ""}</div>
+      <div class="sub">${esc(t.link)} · ${esc(t.region)} · ${t.ids.length} джерел · ${t.score}/10</div><div style="font-size:13.5px;margin-top:4px">${esc(t.title)}</div></div>`;
+  let h = "";
+  if ((DATA.points || []).length) h += `<div class="lh">Головне за день</div>` + DATA.points.map(p => `<div class="card" style="cursor:default">${esc(p.text)}${srcLinks(p.from)}</div>`).join("");
+  h += `<div class="lh">Теми · від найважливішої</div>` + ts.map(card).join("");
+  if (!ts.length) h += `<div class="card">У цьому зборі теми не зібрано.</div>`;
+  $("list").innerHTML = h;
+}
+const srcLinks = from => (from || []).length ? `<span class="src">джерело: ${from.filter(n => byTopic[n]).map(n => `<span data-t="${n}">${esc(shortOf(byTopic[n].t))}</span>`).join(", ")}</span>` : "";
+$("list").addEventListener("click", e => { const s = e.target.closest("[data-t]"); if (!s) return; const n = byTopic[s.dataset.t]; if (!n) return;
+  if (!n.children) { n.children = n._children; n._children = null; render(false); } show(n); if (!isMob()) centerOn("topic:" + n.t.n); });
+function setView(list) { document.body.classList.toggle("listmode", list); $("view").textContent = list ? "🌳 Дерево" : "🗂 Головне"; }
+$("view").onclick = () => setView(!document.body.classList.contains("listmode"));
+$("menu").onclick = () => { const o = document.querySelector("header").classList.toggle("open"); $("menu").setAttribute("aria-expanded", o); $("menu").textContent = o ? "✕" : "☰"; };
+
 // ---------- hierarchy ----------
 function build() {
   const items = DATA.items || {}, used = new Set();
   byTopic = {};
+  d3.select("#nodes").selectAll("*").remove(); d3.select("#links").selectAll("*").remove(); d3.select("#rels").selectAll("*").remove();
   const branches = {};
   for (const t of DATA.topics || []) {
     const leaves = (t.ids || []).filter(id => items[id]).map(id => (used.add(String(id)), leaf(id, items[id], t)));
@@ -198,7 +283,7 @@ function build() {
   const topics = (DATA.topics || []).length;
   $("stat").textContent = (DATA.total ?? Object.keys(items).length) + " новин · " + topics + " тем · " + (DATA.sources ?? "?") +
     " стрічок · знімок " + (DATA.date || "") + " " + (DATA.hour || "") + ":00";
-  legend(); render("instant");
+  legend(); render("instant"); renderList();
 }
 function leaf(id, it, t) { return { type: "leaf", id, name: it[0], it, topic: t }; }
 
@@ -209,7 +294,7 @@ function render(fit) {
   d3.tree().nodeSize([24, 1]).separation((a, b) => {
     if (a.data.type === "leaf" && b.data.type === "leaf") return a.parent === b.parent ? 1 : 2.2;
     if (a.depth <= 1 && b.depth <= 1) return 9;
-    return a.parent === b.parent ? 7.5 : 9;
+    return a.parent === b.parent ? 8 : 9.5;
   })(h);
   const nodes = h.descendants();
   for (const n of nodes) {
@@ -248,14 +333,16 @@ function drawNode(g, d) {
   } else if (t === "leaf") {
     const rot = ((+d.data.id * 37) % 70) - 35;
     g.append("path").attr("d", "M0,0 C-7,-6 -7,-16 0,-24 C7,-16 7,-6 0,0 Z").attr("transform", `rotate(${rot})`)
-      .attr("fill", colOf(d.data)).attr("stroke", "#04081488");
+      .attr("fill", colOf(d.data)).attr("stroke", NEWI.has(String(d.data.id)) ? "#7FE7FF" : "#04081488").attr("stroke-width", NEWI.has(String(d.data.id)) ? 2 : 1);
   } else {
-    const r = t === "topic" ? 6 + (d.data.t.score || 5) : t === "link" || t === "rest" ? 12 : 7;
+    const r = t === "topic" ? 4 + (d.data.t.score || 5) * .7 + Math.sqrt(d.data.t.ids.length) * 1.6 : t === "link" || t === "rest" ? 12 : 7;
+    if (t === "topic" && TOP.has(d.data.t.n)) g.append("circle").attr("r", r + 5).attr("fill", "none").attr("stroke", "#E9BD6B").attr("stroke-width", 2.5);
+    if (t === "topic" && NEWT.has(d.data.t.n)) g.append("circle").attr("r", r + 9).attr("fill", "none").attr("stroke", "#7FE7FF").attr("stroke-width", 1.5).attr("stroke-dasharray", "3 3");
     g.append("circle").attr("r", r).attr("fill", colOf(d.data)).attr("stroke", "#040814").attr("stroke-width", 2);
     g.append("text").attr("class", "cnt lbl").attr("y", 4).attr("x", r + 4).attr("font-size", 11);
-    const words = d.data.name.split(" "), lines = [""];
-    for (const w of words) { if ((lines.at(-1) + " " + w).length > 21 && lines.length < 3) lines.push(w); else lines[lines.length - 1] += (lines.at(-1) ? " " : "") + w; }
-    if (lines.length === 3 && d.data.name.length > lines.join(" ").length) lines[2] += "…";
+    const label = t === "topic" ? (TOP.has(d.data.t.n) ? "★ " : "") + shortOf(d.data.t) + (NEWT.has(d.data.t.n) ? " · нове" : "") + (reelsOf(d.data.t).length ? " 🎬" : "") : d.data.name;
+    const ws = label.split(" "), lines = [""];
+    for (const w of ws) { if ((lines.at(-1) + " " + w).length > 16 && lines.length < 2 && lines.at(-1)) lines.push(w); else lines[lines.length - 1] += (lines.at(-1) ? " " : "") + w; }
     const tx = g.append("text").attr("class", "lbl" + (t === "topic" ? "" : " big")).attr("text-anchor", "middle")
       .attr("y", -r - 8 - (lines.length - 1) * 15);
     lines.forEach((l, i) => tx.append("tspan").attr("x", 0).attr("dy", i ? 15 : 0).text(l));
@@ -344,9 +431,13 @@ function show(x) {
   if (x.type === "topic") {
     const t = x.t, items = DATA.items;
     h += `<div class="meta"><span class="tag" style="border-color:${LINK_COL[t.link]}">${esc(t.link)}</span><span class="tag">${esc(t.region)}</span><span class="tag">формат: ${esc(t.format)}</span></div>
-      <h2>${esc(t.title)}</h2><small>Сила теми ${esc(t.score)}/10 · згадок ${t.ids.length}</small>
+      <h2>${esc(t.title)}${TOP.has(t.n) ? ` <span class="badge star">ГОЛОВНЕ</span>` : ""}${NEWT.has(t.n) ? ` <span class="badge new">НОВЕ</span>` : ""}</h2><small>Сила теми ${esc(t.score)}/10 · згадок ${t.ids.length} · видань ${new Set(t.ids.map(id => items[id]?.[2]).filter(Boolean)).size}</small>
       <div class="score"><span style="width:${(t.score || 0) * 10}%"></span></div>
       <p>${esc(t.summary)}</p><h3>Що далі в ланцюжку</h3><p class="cons">➜ ${esc(t.consequence)}</p>`;
+    const rl = reelsOf(t);
+    if (rl.length) h += `<h3 class="hl gold">🎬 Наш комікс про це</h3>${rl.map(r => `<p class="money"><a href="${esc(r.url)}" target="_blank" rel="noopener" style="color:#FFD98A"><b>${esc(r.title)}</b> ↗</a><br><small>${esc(r.date || "")}</small></p>`).join("")}`;
+    h += `<h3 class="hl cyan">🕒 Як розвивався сюжет</h3><div class="tl" id="tl"><small>Шукаю в попередніх зборах…</small></div>`;
+    h += regionsBlock(t);
     if (t.take || t.money) h += `<h3 class="hl gold">💰 Що з цього взяти й як заробити</h3>` +
       (t.take ? `<p class="money"><b>Беремо:</b> ${esc(t.take)}</p>` : "") + (t.money ? `<p class="money"><b>Заробіток:</b> ${esc(t.money)}</p>` : "");
     if (t.markets?.length) h += `<h3 class="hl green">📈 Що зачіпає ринки · довідка з новин</h3>${t.markets.map(mkLine).join("")}`;
@@ -355,11 +446,11 @@ function show(x) {
     if (rel.length) h += `<h3>Пов'язані теми (клік по ⇄ — сам зв'язок)</h3>${rel.map(r => { const w = relWhy(t.n, r.t.n)[0];
       return `<p>· <span class="rel" data-t="${r.t.n}">${esc(r.t.title)}</span> <span class="rel" data-ra="${t.n}" data-rb="${r.t.n}" title="Чим пов'язані">⇄</span>${w ? `<span class="why">${esc(w)}</span>` : ""}</p>`; }).join("")}`;
     h += `<h3>Новини (листочки)</h3><ul class="news">${t.ids.map(id => items[id]).filter(Boolean).map((it, i) => newsLi(t.ids[i], it)).join("")}</ul>`;
-    highlightRels(t.n);
+    highlightRels(t.n); timeline(t);
   } else if (x.type === "leaf") {
     const it = x.it;
     h += `<div class="meta"><span class="tag" style="border-color:${REG_COL[it[3]] || "#7BD389"}">${esc(it[3])}</span><span class="tag">${esc(it[4])}</span><span class="tag">стрічка ${esc(it[6])}</span></div>
-      <h2>${esc(it[0])}</h2><p><small>${esc(it[2] || "видання невідоме")} · ${esc(it[5])}</small></p>
+      <h2>${esc(it[0])}${NEWI.has(String(x.id)) ? ` <span class="badge new">НОВЕ</span>` : ""}</h2><p><small>${esc(it[2] || "видання невідоме")} · ${esc(it[5])}</small></p>
       <p><a href="${esc(it[1])}" target="_blank" rel="noopener">Відкрити першоджерело ↗</a></p>`;
     if (x.topic) h += `<h3>Входить у тему</h3><p><span class="rel" data-t="${x.topic.n}">${esc(x.topic.title)}</span></p><p class="cons">➜ ${esc(x.topic.consequence)}</p>`;
     else h += `<p><small>Ця новина ще не увійшла в жодну тему дня — вона в «Решті новин».</small></p>`;
@@ -375,7 +466,29 @@ function show(x) {
     h += `<h2>${esc(x.name)}</h2><p>${x.type === "group" ? "Новини регіону, що не увійшли в теми дня: " + ls.length : "Новини поза темами дня, згруповані за регіонами."}</p>`;
     if (x.type === "group") h += `<ul class="news">${ls.slice(0, 200).map(l => newsLi(l.id, l.it)).join("")}</ul>`;
   }
+  P.dataset.topic = x.type === "topic" ? String(x.t.n) : "";
   P.innerHTML = h; $("panel").classList.add("open");
+}
+function regionsBlock(t) {
+  const by = {};
+  for (const id of t.ids) { const it = DATA.items[id]; if (it) (by[it[3]] ||= []).push(it); }
+  const regs = Object.entries(by).sort((a, b) => b[1].length - a[1].length);
+  if (regs.length < 2 && !(t.angles || []).length) return "";
+  const ang = Object.fromEntries((t.angles || []).map(a => [a.region, a.view]));
+  return `<h3 class="hl cyan">🌍 Як подають регіони</h3>` + regs.map(([r, its]) => `<div class="reg"><span class="tag" style="border-color:${REG_COL[r] || "#7BD389"}">${esc(r)} · ${its.length}</span>
+    <div style="margin-top:5px">${esc(ang[r] || "«" + its[0][0] + "»")}</div><small style="color:var(--mute)">${esc([...new Set(its.map(i => i[2]).filter(Boolean))].slice(0, 4).join(", "))}</small></div>`).join("");
+}
+async function timeline(t) {
+  const hits = [];
+  for (const id of SNAPS.slice(0, 20)) {
+    const d = id === DATA.run ? DATA : await getRun(id); if (!d) continue;
+    const o = id === DATA.run ? t : (d.topics || []).find(x => sameStory(t, x));
+    if (o) hits.push({ id, d, o });
+  }
+  const el = $("tl"); if (!el || $("pc").dataset.topic !== String(t.n)) return;
+  hits.sort((a, b) => a.id.localeCompare(b.id));
+  el.innerHTML = hits.length > 1 ? hits.map(x => `<div class="${x.id === DATA.run ? "cur" : ""}" data-run="${x.id}"><b>${fmtD(isoOf(x.id))} · ${x.id.slice(9)}:00</b> <small>${x.o.ids.length} згадок · ${x.o.score}/10</small><br>${esc(x.o.title)}</div>`).join("")
+    : `<small>Новий сюжет: у попередніх зборах його не було.</small>`;
 }
 function newsLi(id, it) { return `<li data-n="${esc(id)}"><div class="t">${esc(it[0])}</div><small>${esc(it[2])} · ${esc(it[3])} · ${esc(it[5])}</small></li>`; }
 function overview() {
@@ -400,7 +513,7 @@ function moneyBlock() {
   const plan = DATA.money || [], tops = (DATA.topics || []).filter(t => t.money);
   if (!plan.length && !tops.length) return `<h3 class="hl gold">💰 Висновок: як заробити</h3><p><small>З'явиться після наступного збору.</small></p>`;
   let h = `<h3 class="hl gold">💰 Висновок: як це перетворити на гроші</h3>`;
-  if (plan.length) h += `<ol class="plan">${plan.map(p => `<li>${esc(p)}</li>`).join("")}</ol>`;
+  if (plan.length) h += `<ol class="plan">${plan.map(p => typeof p === "string" ? `<li>${esc(p)}</li>` : `<li>${esc(p.text)}${srcLinks(p.from)}</li>`).join("")}</ol>`;
   if (tops.length) h += `<h3 class="hl gold">Можливості по темах</h3>${tops.slice().sort((a, b) => b.score - a.score).slice(0, 8)
     .map(t => `<p class="money"><span class="rel" data-t="${t.n}"><b>${esc(t.title)}</b></span><br>${esc(t.money)}</p>`).join("")}`;
   return h + `<p><small>Це ідеї для бізнесу й контенту, не інвестиційні поради. Факти перевіряйте в першоджерелі.</small></p>`;
@@ -424,10 +537,13 @@ function showMarkets() {
   $("pc").innerHTML = h; $("panel").classList.add("open");
 }
 $("mkts").onclick = showMarkets;
-function showMoney() { clearRel(); $("pc").innerHTML = `<h2>Висновок дня</h2>${moneyBlock()}${DATA.summary ? `<h3>Підсумок дня</h3><p>${esc(DATA.summary)}</p>` : ""}`; $("panel").classList.add("open"); }
+function showMoney() { clearRel(); $("pc").dataset.topic = "";
+  const pts = DATA.points || [];
+  $("pc").innerHTML = `<h2>Висновок дня</h2>${pts.length ? `<h3 class="hl cyan">🧭 Головне за день</h3>${pts.map(p => `<p class="whyc">${esc(p.text)}${srcLinks(p.from)}</p>`).join("")}` : ""}${moneyBlock()}${DATA.summary ? `<h3>Підсумок дня</h3><p>${esc(DATA.summary)}</p>` : ""}`; $("panel").classList.add("open"); }
 $("money").onclick = showMoney;
 $("pc").addEventListener("click", e => {
   const r = e.target.closest("[data-ra]"); if (r) { showRel(+r.dataset.ra, +r.dataset.rb); return; }
+  const run = e.target.closest("[data-run]"); if (run) { if (run.dataset.run !== DATA.run) openRun(run.dataset.run); return; }
   const el = e.target.closest("[data-e],[data-t],[data-n],[data-q]"); if (!el) return;
   if (el.dataset.e) { focus.entity = focus.entity === el.dataset.e ? null : el.dataset.e; applyFocus(); el.classList.toggle("on"); return; }
   if (el.dataset.q) { $("q").value = el.dataset.q; focus.query = el.dataset.q.toLowerCase(); applyFocus(); return; }
@@ -483,7 +599,9 @@ addEventListener("keydown", e => { if (e.key === "Escape") $("close").click(); }
 d3.select("#nodes").on("dblclick", null);
 // клік по корню — огляд зв'язків
 $("who").onclick = () => { show(ROOT); };
-listSnapshots().then(() => {
+const reelsReady = fetch("data/reels.json", { cache: "no-store" }).then(r => r.ok ? r.json() : []).then(j => { REELS = j || []; }).catch(() => {});
+if (isMob()) setView(true);
+Promise.all([listSnapshots(), reelsReady]).then(() => {
   const h = decodeURIComponent(location.hash.slice(1)), m = h.match(/^(\d{4}-\d{2}-\d{2})(?:\/(\d{2}))?$/);
   if (m) { const runs = runsOf(m[1]), pick = m[2] && runs.find(id => id.endsWith("-" + m[2])); if (pick) return openRun(pick); if (runs.length || DATES.length) return openDate(m[1]); }
   if (SNAPS.length) return openRun(SNAPS[0]);
