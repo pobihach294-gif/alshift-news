@@ -106,6 +106,9 @@ body.listmode #list{display:block}
 .tl{border-left:2px solid var(--line);margin:4px 0 8px 6px;padding-left:12px}
 .tl div{position:relative;margin:0 0 8px;cursor:pointer}.tl div::before{content:"";position:absolute;left:-18px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--cyan)}
 .tl div.cur::before{background:var(--gold)}.tl small{color:var(--mute)}
+.tr{font-size:12px;padding:2px 9px;border-radius:99px;border:1px solid var(--line);background:#13213b}
+.tr.warn{border-color:#FFB04A;color:#FFD08A;background:#3a2408}.tr.ok{border-color:#6FCF86;color:#B9F7C6}.tr.mid{border-color:#4FD1E8}
+.counter{border-left:3px solid #FF9F7A;padding:6px 10px;background:#2a1712;border-radius:0 8px 8px 0}
 .reg{margin:0 0 6px;padding:8px 11px;border-radius:10px;background:#0f1b31;border:1px solid var(--line);font-size:13.5px}
 .src{color:var(--mute);font-size:12px;margin-left:4px}.src span{cursor:pointer;text-decoration:underline dotted var(--cyan)}
 @media(max-width:700px){aside{top:auto;height:70vh;transform:translateY(110%)}aside.open{transform:none}.legend{display:none}h1{font-size:17px}
@@ -180,6 +183,13 @@ async function getRun(id) {
   return null;
 }
 const reelsOf = t => REELS.filter(r => (r.match || []).some(k => words(t).includes(k.toLowerCase())));
+// важливість і достовірність — окремо: сила теми від АІ, достовірність — скільки незалежних видань
+const LEVELS = [[9, "Критична"], [7, "Стратегічна"], [5, "Перспективна"], [3, "Допоміжна"], [0, "Фонова"]];
+const lvl = sc => LEVELS.find(([m]) => (sc || 0) >= m)[1];
+const outletsOf = t => t.outlets ?? new Set(t.ids.map(id => DATA.items[id]?.[2]).filter(Boolean)).size;
+const trust = t => { const o = outletsOf(t); return o <= 1 ? { k: "warn", txt: "⚠️ одне джерело — потребує перевірки" } : o < 5 ? { k: "mid", txt: "часткове підтвердження · видань " + o } : { k: "ok", txt: "✔ підтверджено · видань " + o }; };
+const relMeta = (a, b) => byTopic[a]?.t.rel?.[b] || byTopic[b]?.t.rel?.[a] || null;
+const DASH = { "факт": null, "гіпотеза": "6 6", "прогноз": "2 6" };
 const fmtD = iso => iso.split("-").reverse().slice(0, 2).join(".");
 
 // ---------- data ----------
@@ -247,7 +257,7 @@ function renderList() {
   const ts = (DATA.topics || []).slice().sort((a, b) => b.score - a.score || b.ids.length - a.ids.length);
   const card = t => `<div class="card${TOP.has(t.n) ? " top" : ""}" data-t="${t.n}"><div class="h"><b>${esc(shortOf(t))}</b>
       ${TOP.has(t.n) ? `<span class="badge star">ГОЛОВНЕ</span>` : ""}${NEWT.has(t.n) ? `<span class="badge new">НОВЕ</span>` : ""}${reelsOf(t).length ? `<span class="badge reel">🎬</span>` : ""}</div>
-      <div class="sub">${esc(t.link)} · ${esc(t.region)} · ${t.ids.length} джерел · ${t.score}/10</div><div style="font-size:13.5px;margin-top:4px">${esc(t.title)}</div></div>`;
+      <div class="sub">${lvl(t.score)} · ${esc(t.link)} · ${esc(t.region)} · ${t.score}/10 · <span class="tr ${trust(t).k}">${trust(t).k === "warn" ? "⚠️ одне джерело" : "видань " + outletsOf(t)}</span></div><div style="font-size:13.5px;margin-top:4px">${esc(t.title)}</div></div>`;
   let h = "";
   if ((DATA.points || []).length) h += `<div class="lh">Головне за день</div>` + DATA.points.map(p => `<div class="card" style="cursor:default">${esc(p.text)}${srcLinks(p.from)}</div>`).join("");
   h += `<div class="lh">Теми · від найважливішої</div>` + ts.map(card).join("");
@@ -340,7 +350,7 @@ function drawNode(g, d) {
     if (t === "topic" && NEWT.has(d.data.t.n)) g.append("circle").attr("r", r + 9).attr("fill", "none").attr("stroke", "#7FE7FF").attr("stroke-width", 1.5).attr("stroke-dasharray", "3 3");
     g.append("circle").attr("r", r).attr("fill", colOf(d.data)).attr("stroke", "#040814").attr("stroke-width", 2);
     g.append("text").attr("class", "cnt lbl").attr("y", 4).attr("x", r + 4).attr("font-size", 11);
-    const label = t === "topic" ? (TOP.has(d.data.t.n) ? "★ " : "") + shortOf(d.data.t) + (NEWT.has(d.data.t.n) ? " · нове" : "") + (reelsOf(d.data.t).length ? " 🎬" : "") : d.data.name;
+    const label = t === "topic" ? (outletsOf(d.data.t) <= 1 ? "⚠️ " : "") + (TOP.has(d.data.t.n) ? "★ " : "") + shortOf(d.data.t) + (NEWT.has(d.data.t.n) ? " · нове" : "") + (reelsOf(d.data.t).length ? " 🎬" : "") : d.data.name;
     const ws = label.split(" "), lines = [""];
     for (const w of ws) { if ((lines.at(-1) + " " + w).length > 16 && lines.length < 2 && lines.at(-1)) lines.push(w); else lines[lines.length - 1] += (lines.at(-1) ? " " : "") + w; }
     const tx = g.append("text").attr("class", "lbl" + (t === "topic" ? "" : " big")).attr("text-anchor", "middle")
@@ -358,9 +368,10 @@ function drawRels(nodes) {
   const curve = ([a, b]) => `M${a.x},${a.y} Q${(a.x + b.x) / 2},${Math.min(a.y, b.y) - 90 - Math.abs(a.x - b.x) * .12} ${b.x},${b.y}`;
   const g = d3.select("#rels").selectAll("g.relg").data(pairs, p => p[2] + "-" + p[3]).join(en => {
     const g = en.append("g").attr("class", "relg");
-    g.append("path").attr("class", "vis").attr("fill", "none").attr("stroke", "#4FD1E8").attr("stroke-width", 1.6).attr("stroke-dasharray", "5 6").attr("opacity", .45);
+    g.append("path").attr("class", "vis").attr("fill", "none").attr("stroke", "#4FD1E8").attr("stroke-width", 1.6).attr("opacity", .45)
+      .attr("stroke-dasharray", p => { const m = relMeta(p[2], p[3]); return m ? DASH[m.status] : "5 6"; });
     g.append("path").attr("class", "hit").on("click", (e, p) => { e.stopPropagation(); showRel(p[2], p[3]); })
-      .append("title").text("Чим пов'язані ці теми");
+      .append("title").text(p => { const m = relMeta(p[2], p[3]); return "Чим пов'язані ці теми" + (m ? ` · ${m.status}, ${m.type}, впевненість ${m.conf}/10` : ""); });
     return g;
   });
   g.select("path.vis").attr("d", curve).attr("class", p => "vis r" + p[2] + " r" + p[3] + (selRel && selRel.join() === [p[2], p[3]].join() ? " sel" : ""));
@@ -387,14 +398,16 @@ function showRel(a, b) {
   selRel = [a, b]; markRel(a, b);
   const ta = byTopic[a].t, tb = byTopic[b].t, why = relWhy(a, b);
   const common = (ta.entities || []).filter(e => (tb.entities || []).some(x => x.toLowerCase() === e.toLowerCase()));
-  let h = `<div class="meta"><span class="tag" style="border-color:#4FD1E8">зв'язок тем</span></div><h2>Чим пов'язані ці новини</h2>
+  const m = relMeta(a, b);
+  let h = `<div class="meta"><span class="tag" style="border-color:#4FD1E8">зв'язок тем</span>${m ? `<span class="tr ${m.status === "факт" ? "ok" : m.status === "гіпотеза" ? "mid" : "warn"}">${esc(m.status)}</span><span class="tag">${esc(m.type)}</span><span class="tag">впевненість ${esc(m.conf)}/10</span>` : ""}</div><h2>Чим пов'язані ці новини</h2>
     <div class="pair"><div class="box" data-t="${a}">${esc(ta.title)}</div><span class="arrow">⇄</span><div class="box" data-t="${b}">${esc(tb.title)}</div></div>`;
   h += why.length ? `<h3 class="hl cyan">🔗 Чим пов'язані</h3>${why.map(w => `<p class="whyc">${esc(w)}</p>`).join("")}`
     : `<h3 class="hl cyan">🔗 Чим пов'язані</h3><p><small>Пояснення з'явиться з наступного збору. Зараз видно лише спільних учасників і наслідки.</small></p>`;
   if (common.length) h += `<h3>Спільні учасники</h3><div class="meta">${common.map(e => `<span class="tag ent" data-e="${esc(e)}">${esc(e)}</span>`).join("")}</div>`;
   h += `<h3>Ланцюжок</h3><p class="cons">➜ ${esc(ta.consequence)}</p><p class="cons">➜ ${esc(tb.consequence)}</p>`;
-  const m = [ta, tb].filter(t => t.money);
-  if (m.length) h += `<h3 class="hl gold">💰 Як заробити на цьому зв'язку</h3>${m.map(t => `<p class="money"><b>${esc(t.title)}:</b> ${esc(t.money)}</p>`).join("")}`;
+  h += `<p class="note">Суцільна лінія — факт із заголовків, пунктир — гіпотеза, крапки — прогноз. Спільна згадка ще не означає партнерства, а послідовність — причини.</p>`;
+  const mo = [ta, tb].filter(t => t.money);
+  if (mo.length) h += `<h3 class="hl gold">💰 Як заробити на цьому зв'язку</h3>${mo.map(t => `<p class="money"><b>${esc(t.title)}:</b> ${esc(t.money)}</p>`).join("")}`;
   $("pc").innerHTML = h; $("panel").classList.add("open");
   // показати обидві теми й лінію між ними поруч із панеллю
   const ns = d3.select("#nodes").selectAll("g.node").filter(d => d.data.type === "topic" && (d.data.t.n === a || d.data.t.n === b)).data();
@@ -431,9 +444,10 @@ function show(x) {
   if (x.type === "topic") {
     const t = x.t, items = DATA.items;
     h += `<div class="meta"><span class="tag" style="border-color:${LINK_COL[t.link]}">${esc(t.link)}</span><span class="tag">${esc(t.region)}</span><span class="tag">формат: ${esc(t.format)}</span></div>
-      <h2>${esc(t.title)}${TOP.has(t.n) ? ` <span class="badge star">ГОЛОВНЕ</span>` : ""}${NEWT.has(t.n) ? ` <span class="badge new">НОВЕ</span>` : ""}</h2><small>Сила теми ${esc(t.score)}/10 · згадок ${t.ids.length} · видань ${new Set(t.ids.map(id => items[id]?.[2]).filter(Boolean)).size}</small>
+      <h2>${esc(t.title)}${TOP.has(t.n) ? ` <span class="badge star">ГОЛОВНЕ</span>` : ""}${NEWT.has(t.n) ? ` <span class="badge new">НОВЕ</span>` : ""}</h2><div class="meta" style="margin-top:6px"><span class="tag">${lvl(t.score)} · сила ${esc(t.score)}/10</span><span class="tr ${trust(t).k}">${trust(t).txt}</span></div><small>Згадок ${t.ids.length} · важливість і достовірність оцінюються окремо</small>
       <div class="score"><span style="width:${(t.score || 0) * 10}%"></span></div>
-      <p>${esc(t.summary)}</p><h3>Що далі в ланцюжку</h3><p class="cons">➜ ${esc(t.consequence)}</p>`;
+      <p>${esc(t.summary)}</p><h3>Що далі в ланцюжку</h3><p class="cons">➜ ${esc(t.consequence)}</p>` +
+      (t.counter ? `<h3>🤔 Що може спростувати висновок</h3><p class="counter">${esc(t.counter)}</p>` : "");
     const rl = reelsOf(t);
     if (rl.length) h += `<h3 class="hl gold">🎬 Наш комікс про це</h3>${rl.map(r => `<p class="money"><a href="${esc(r.url)}" target="_blank" rel="noopener" style="color:#FFD98A"><b>${esc(r.title)}</b> ↗</a><br><small>${esc(r.date || "")}</small></p>`).join("")}`;
     h += `<h3 class="hl cyan">🕒 Як розвивався сюжет</h3><div class="tl" id="tl"><small>Шукаю в попередніх зборах…</small></div>`;
@@ -502,7 +516,7 @@ function overview() {
     if (!seen.has(k) && byTopic[o]) { seen.add(k); pairs.push([t.n, o]); }
   }
   const pairHtml = pairs.map(([a, b]) => { const w = relWhy(a, b)[0];
-    return `<div class="whyc" style="cursor:pointer" data-ra="${a}" data-rb="${b}"><b>${esc(byTopic[a].t.title)}</b> ⇄ <b>${esc(byTopic[b].t.title)}</b>${w ? `<br><span style="opacity:.85">${esc(w)}</span>` : ""}</div>`; }).join("");
+    return `<div class="whyc" style="cursor:pointer" data-ra="${a}" data-rb="${b}"><b>${esc(byTopic[a].t.title)}</b> ⇄ <b>${esc(byTopic[b].t.title)}</b>${relMeta(a, b) ? ` <span class="tr">${esc(relMeta(a, b).status)} · ${esc(relMeta(a, b).conf)}/10</span>` : ""}${w ? `<br><span style="opacity:.85">${esc(w)}</span>` : ""}</div>`; }).join("");
   return `<h2>Хто з ким пов'язаний сьогодні</h2>
     <p class="note">Клік по зв'язку — підсвітити його в дереві. Клік по учаснику — показати всі його теми.</p>
     <h3 class="hl cyan">🔗 Зв'язки між темами · ${pairs.length}</h3>${pairHtml || `<p><small>Сьогодні зв'язків не знайдено.</small></p>`}

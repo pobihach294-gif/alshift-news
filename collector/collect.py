@@ -11,7 +11,7 @@
 Запуск:  python collector/collect.py
 """
 import concurrent.futures as cf
-import csv, json, os, re, sys, urllib.parse, urllib.request
+import csv, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
@@ -112,7 +112,10 @@ INSTRUCTIONS = (
     "5) format: «комікс» для сюжетів з яскравою історією й цифрою, «карусель» для пояснень, «пост» для коротких фактів, «резерв» для слабших. "
     "6) entities: 2–6 головних учасників сюжету — компанії, країни, організації, політики й люди (короткі назви, латиницею для брендів). "
     "7) n — унікальний номер сюжету (1, 2, 3… у порядку списку). links_to: інші сюжети (to — їхній n), з якими цей пов'язаний причинно або спільними учасниками; "
-    "why_uk — одне конкретне речення, ЧИМ саме вони пов'язані (хто спільний, що з чого випливає, куди йдуть гроші). "
+    "why_uk — одне конкретне речення, ЧИМ саме вони пов'язані (хто спільний, що з чого випливає, куди йдуть гроші); "
+    "type — причина, постачання, інвестиції, конкуренція, регулювання або спільний учасник; "
+    "status — «факт», якщо зв'язок прямо видно із заголовків, «гіпотеза», якщо це твій висновок, «прогноз», якщо це про майбутнє; "
+    "confidence 0–10 — наскільки зв'язок доведений заголовками. Спільна згадка — ще не партнерство, послідовність — ще не причина. "
     "8) take_uk: одне-два речення — що з цього практично взяти людині чи невеликій команді: яку навичку, нішу, попит чи зміну цін це відкриває. "
     "9) money_uk: одне-два речення — конкретний чесний спосіб заробити на цьому: послуга, продукт, контент на замовлення, консультація, спонсор чи партнер, "
     "кому це продати й чому зараз. Без порад купувати чи продавати акції, криптовалюту чи інші фінансові інструменти, без обіцянок прибутку. "
@@ -121,6 +124,7 @@ INSTRUCTIONS = (
     "11) markets: 0–5 ринкових об'єктів, яких сюжет прямо стосується — name (компанія, галузь, валюта, сировина чи індекс, коротко), "
     "kind (одне з: компанія, галузь, валюта, сировина, індекс, криптовалюта), fact_uk — що саме про це сказано в заголовках (цифри лише з заголовків). "
     "Це довідка з фактів: жодних прогнозів цін, оцінок «зросте/впаде» чи порад купувати, продавати або тримати. "
+    "16) counter_uk: одне речення — що могло б спростувати або послабити висновок теми (контраргумент чи невідоме). "
     "12) short_uk: 2–4 слова — коротка назва сюжету для мапи (напр. «Nvidia в Сенаті», «НБУ: долар → євро»). "
     "13) story_key: стабільний латинський ключ сюжету з 2–4 слів через дефіс (напр. nvidia-senate-export, nbu-euro-peg) — "
     "той самий сюжет у наступні дні має отримати той самий ключ. "
@@ -139,10 +143,10 @@ SCHEMA = {"type": "object", "additionalProperties": False, "required": ["day_sum
     "day_points": {"type": "array", "items": POINT},
     "money_plan": {"type": "array", "items": POINT},
     "topics": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-        "required": ["n", "title_uk", "short_uk", "story_key", "angles", "link", "region", "score", "format", "summary_uk", "consequence_uk", "take_uk", "money_uk",
+        "required": ["n", "title_uk", "short_uk", "counter_uk", "story_key", "angles", "link", "region", "score", "format", "summary_uk", "consequence_uk", "take_uk", "money_uk",
                      "entities", "markets", "links_to", "ids"],
         "properties": {
-            "n": {"type": "integer"}, "title_uk": {"type": "string"}, "short_uk": {"type": "string"}, "story_key": {"type": "string"},
+            "n": {"type": "integer"}, "title_uk": {"type": "string"}, "short_uk": {"type": "string"}, "counter_uk": {"type": "string"}, "story_key": {"type": "string"},
             "angles": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["region", "view_uk"],
                        "properties": {"region": {"type": "string"}, "view_uk": {"type": "string"}}}}, "link": {"type": "string", "enum": LINKS}, "region": {"type": "string"},
             "score": {"type": "integer"}, "format": {"type": "string", "enum": ["комікс", "карусель", "пост", "резерв"]},
@@ -152,9 +156,28 @@ SCHEMA = {"type": "object", "additionalProperties": False, "required": ["day_sum
             "markets": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["name", "kind", "fact_uk"],
                         "properties": {"name": {"type": "string"}, "fact_uk": {"type": "string"},
                                        "kind": {"type": "string", "enum": ["компанія", "галузь", "валюта", "сировина", "індекс", "криптовалюта"]}}}},
-            "links_to": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["to", "why_uk"],
-                                                    "properties": {"to": {"type": "integer"}, "why_uk": {"type": "string"}}}},
+            "links_to": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["to", "why_uk", "type", "status", "confidence"],
+                                                    "properties": {"to": {"type": "integer"}, "why_uk": {"type": "string"},
+                                                                   "type": {"type": "string", "enum": ["причина", "постачання", "інвестиції", "конкуренція", "регулювання", "спільний учасник"]},
+                                                                   "status": {"type": "string", "enum": ["факт", "гіпотеза", "прогноз"]},
+                                                                   "confidence": {"type": "integer"}}}},
             "ids": {"type": "array", "items": {"type": "integer"}}}}}}}
+
+
+USAGE = {"in": 0, "out": 0, "calls": 0}
+
+
+def track_usage(resp):
+    u = resp.get("usage") or {}
+    USAGE["in"] += u.get("input_tokens", 0)
+    USAGE["out"] += u.get("output_tokens", 0)
+    USAGE["calls"] += 1
+
+
+def cost():
+    """Орієнтовна вартість збору. Ціни за 1 млн токенів — змінні OPENAI_PRICE_IN / OPENAI_PRICE_OUT (типово gpt-5-mini)."""
+    pin, pout = float(os.environ.get("OPENAI_PRICE_IN", "0.25")), float(os.environ.get("OPENAI_PRICE_OUT", "2.0"))
+    return {**USAGE, "usd": round(USAGE["in"] / 1e6 * pin + USAGE["out"] / 1e6 * pout, 4)}
 
 
 def ask_ai(items):
@@ -165,20 +188,31 @@ def ask_ai(items):
     body = {"model": os.environ.get("OPENAI_MODEL", "gpt-5-mini"), "store": False, "reasoning": {"effort": "low"},
             "max_output_tokens": 16000, "instructions": INSTRUCTIONS, "input": lst or "(порожньо)",
             "text": {"format": {"type": "json_schema", "name": "alshift_topics", "strict": True, "schema": SCHEMA}}}
-    req = urllib.request.Request("https://api.openai.com/v1/responses", data=json.dumps(body).encode(),
-                                 headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
-    try:
-        resp = json.load(urllib.request.urlopen(req, timeout=600))
-    except urllib.error.HTTPError as e:
-        return None, f"OpenAI {e.code}: {e.read()[:200].decode(errors='ignore')}"
-    except Exception as e:
-        return None, f"OpenAI: {type(e).__name__}"
-    text = [c.get("text") for o in resp.get("output", []) if o.get("type") == "message"
-            for c in o.get("content", []) if c.get("type") == "output_text"]
-    try:
-        return json.loads(text[-1]), ""
-    except Exception:
-        return None, "АІ повернув не JSON (" + str(resp.get("status")) + ")"
+    err = ""
+    for attempt in range(3):  # повтор при збої мережі, 5xx чи обрізаній відповіді; без повтору, якщо скінчились кредити
+        if attempt:
+            log(f"OpenAI: повтор {attempt} після «{err[:80]}»")
+            time.sleep(20 * attempt)
+        req = urllib.request.Request("https://api.openai.com/v1/responses", data=json.dumps(body).encode(),
+                                     headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
+        try:
+            resp = json.load(urllib.request.urlopen(req, timeout=600))
+        except urllib.error.HTTPError as e:
+            err = f"OpenAI {e.code}: {e.read()[:200].decode(errors='ignore')}"
+            if e.code < 500 and e.code != 408:
+                return None, err
+            continue
+        except Exception as e:
+            err = f"OpenAI: {type(e).__name__}"
+            continue
+        track_usage(resp)
+        text = [c.get("text") for o in resp.get("output", []) if o.get("type") == "message"
+                for c in o.get("content", []) if c.get("type") == "output_text"]
+        try:
+            return json.loads(text[-1]), ""
+        except Exception:
+            err = "АІ повернув не JSON (" + str(resp.get("status")) + ")"
+    return None, err
 
 
 LATIN_WORD = re.compile(r"(?<![\w-])[a-z][a-z-]{3,}(?![\w-])")  # англійське загальне слово (бренди пишуться з великої)
@@ -189,7 +223,7 @@ def proofread(res):
     key = os.environ.get("OPENAI_API_KEY")
     if not key or not res:
         return res
-    fields = ["title_uk", "short_uk", "summary_uk", "consequence_uk", "take_uk", "money_uk"]
+    fields = ["title_uk", "short_uk", "counter_uk", "summary_uk", "consequence_uk", "take_uk", "money_uk"]
     todo = {}
     for t in res.get("topics", []):
         for f in fields:
@@ -216,6 +250,7 @@ def proofread(res):
                                  headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
     try:
         resp = json.load(urllib.request.urlopen(req, timeout=300))
+        track_usage(resp)
         text = [c.get("text") for o in resp.get("output", []) if o.get("type") == "message"
                 for c in o.get("content", []) if c.get("type") == "output_text"]
         fixed = {x["k"]: x["text"] for x in json.loads(text[-1])["fixed"] if x["k"] in todo and x["text"].strip()}
@@ -252,22 +287,25 @@ def build_tree(run, now, items, raw, n_sources, res):
         per_region[i["region"]] = per_region.get(i["region"], 0) + 1
 
     def rels(t, n):
-        out = {}
+        out, meta = {}, {}
         for x in t.get("links_to", []):
             to, why = (x.get("to"), x.get("why_uk", "")) if isinstance(x, dict) else (x, "")
             if to in renum and renum[to] != n:
                 out[renum[to]] = why
-        return out
+                if isinstance(x, dict) and x.get("status"):
+                    meta[str(renum[to])] = {"type": x.get("type", ""), "status": x["status"], "conf": x.get("confidence", 0)}
+        return out, meta
 
     topics_out = []
     for n, t in enumerate(topics, 1):
-        r = rels(t, n)
+        r, meta = rels(t, n)
         topics_out.append({"n": n, "title": t["title_uk"], "short": t.get("short_uk", ""), "key": t.get("story_key", ""),
                            "angles": [{"region": a["region"], "view": a["view_uk"]} for a in t.get("angles", [])], "link": t["link"], "region": t["region"], "score": t["score"],
                            "format": t["format"], "summary": t["summary_uk"], "consequence": t["consequence_uk"],
                            "take": t.get("take_uk", ""), "money": t.get("money_uk", ""), "entities": t.get("entities", []),
                            "markets": [{"name": m["name"], "kind": m["kind"], "fact": m["fact_uk"]} for m in t.get("markets", [])],
-                           "links": list(r), "why": {str(k): v for k, v in r.items()}, "ids": t["ids"]})
+                           "links": list(r), "why": {str(k): v for k, v in r.items()}, "rel": meta, "counter": t.get("counter_uk", ""),
+                           "outlets": len({by_id[i]["pub"] for i in t["ids"] if by_id[i].get("pub")}), "ids": t["ids"]})
     return {
         "run": run, "date": now.strftime("%Y-%m-%d"), "hour": now.strftime("%H"), "total": len(items), "raw": raw,
         "sources": n_sources, "perRegion": per_region, "summary": (res or {}).get("day_summary_uk", ""),
@@ -345,7 +383,12 @@ def digest(tree, failed, ai_err):
                    "\n(довідка з новин, не порада купувати чи продавати)\n"
         msg += "\n🔝 Теми дня:\n"
         for t in tree["topics"]:
-            msg += f"\n{t['n']}. [{t['score']}/10] {t['title']}\n   {t['link']} · {t['region']} · {t['format']} · згадок {len(t['ids'])}\n   ➜ {t['consequence']}\n"
+            warn = " ⚠️ одне джерело — перевірити" if t.get("outlets", 2) <= 1 else ""
+            msg += f"\n{t['n']}. [{t['score']}/10 · видань {t.get('outlets', '?')}]{warn} {t['title']}\n   {t['link']} · {t['region']} · {t['format']} · згадок {len(t['ids'])}\n   ➜ {t['consequence']}\n"
+    c = tree.get("cost") or {}
+    if c.get("calls"):
+        sp = lambda v: f"{v:,}".replace(",", " ")
+        msg += f"\n💵 Вартість збору ≈ ${c['usd']:.3f} ({sp(c['in'])} + {sp(c['out'])} токенів, запитів {c['calls']})\n"
     site = os.environ.get("TREE_URL")
     if site:
         msg += f"\n🌳 Дерево новин: {site}"
@@ -376,6 +419,8 @@ def main():
     res = proofread(res)
     log("Теми:", len((res or {}).get("topics", [])), ai_err)
     tree = build_tree(run, now, items, raw, len(sources) - len(failed), res)
+    tree["cost"] = cost()
+    log("Вартість:", tree["cost"])
     save(tree, items, now)
     send_telegram(digest(tree, failed, ai_err))
     return 0 if items else 1
