@@ -334,5 +334,37 @@
   "region": "Україна",
   "url": "https://www.ukrinform.ua/rss/rubric-technology",
   "enabled": true
+ },
+ {
+  "key": "gov-nbu",
+  "name": "Офіційно: НБУ (bank.gov.ua)",
+  "topic": "Економіка",
+  "region": "Україна",
+  "url": "https://news.google.com/rss/search?q=site%3Abank.gov.ua/ua/news%20when%3A2d&hl=uk&gl=UA&ceid=UA:uk",
+  "enabled": true
+ },
+ {
+  "key": "gov-mintsyfra",
+  "name": "Офіційно: Мінцифри (thedigital.gov.ua)",
+  "topic": "Технології",
+  "region": "Україна",
+  "url": "https://news.google.com/rss/search?q=site%3Athedigital.gov.ua/news%20when%3A2d&hl=uk&gl=UA&ceid=UA:uk",
+  "enabled": true
+ },
+ {
+  "key": "gov-minfin",
+  "name": "Офіційно: Мінфін (mof.gov.ua) — вимкнено: Google News не бачить заголовків, лише «Міністерство Фінансів України»",
+  "topic": "Економіка",
+  "region": "Україна",
+  "url": "https://news.google.com/rss/search?q=site%3Amof.gov.ua/uk/news%20when%3A2d&hl=uk&gl=UA&ceid=UA:uk",
+  "enabled": false
+ },
+ {
+  "key": "gov-brave1",
+  "name": "Офіційно: Brave1 (brave1.gov.ua)",
+  "topic": "Технології",
+  "region": "Україна",
+  "url": "https://news.google.com/rss/search?q=site%3Abrave1.gov.ua/news%20when%3A2d&hl=uk&gl=UA&ceid=UA:uk",
+  "enabled": true
  }
 ]
