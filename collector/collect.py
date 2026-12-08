@@ -423,6 +423,8 @@ def main():
     log("Теми:", len((res or {}).get("topics", [])), ai_err)
     tree = build_tree(run, now, items, raw, len(sources) - len(failed), res)
     tree["cost"] = cost()
+    # причину збою АІ зберігаємо в архівному дереві (без ключів) — щоб бачити її без журналу GitHub Actions
+    tree["ai_err"] = re.sub(r"sk-[\w*.-]+", "sk-…", ai_err or "")[:300]
     log("Вартість:", tree["cost"])
     save(tree, items, now)
     send_telegram(digest(tree, failed, ai_err))
