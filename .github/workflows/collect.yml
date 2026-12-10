@@ -7,7 +7,17 @@ on:
     - cron: "30 3,15 * * *"
     - cron: "15 4,16 * * *"
     - cron: "5 5,17 * * *"
-  workflow_dispatch: {}   # кнопка «Run workflow» для ручного запуску
+  # Основний запуск — ззовні за точним часом (Make): workflow_dispatch з auto=true.
+  # Розклад GitHub запізнюється на години, тому він лише страховка (спрацьовує, якщо збору не було понад 13 год).
+  workflow_dispatch:   # кнопка «Run workflow» без auto збирає завжди
+    inputs:
+      auto:
+        description: "Автозапуск: пропустити, якщо свіжий збір уже є"
+        type: boolean
+        default: false
+  push:                # запуск з ПК: зміна файла trigger/run.txt
+    branches: [main]
+    paths: ["trigger/**"]
 
 permissions:
   contents: write
@@ -30,7 +40,12 @@ jobs:
         run: |
           last=$(git log -1 --format=%ct -- data/tree-latest.json || echo 0)
           age=$(( $(date +%s) - ${last:-0} ))
-          if [ "${{ github.event_name }}" = "schedule" ] && [ "$age" -lt 7200 ]; then
+          case "${{ github.event_name }}:${{ inputs.auto }}" in
+            schedule:*) min=46800 ;;              # 13 год
+            push:*|workflow_dispatch:true) min=7200 ;;   # 2 год
+            *) min=0 ;;                           # ручна кнопка
+          esac
+          if [ "$age" -lt "$min" ]; then
             echo "Останній збір $((age/60)) хв тому — запасний запуск не потрібен"; echo "run=no" >> "$GITHUB_OUTPUT"
           else echo "run=yes" >> "$GITHUB_OUTPUT"; fi
 
